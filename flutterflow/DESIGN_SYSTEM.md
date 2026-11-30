@@ -4,6 +4,22 @@
 
 Visual de competição profissional: fundo preto profundo, azul-marinho para estrutura, dourado apenas para o que importa (líder, campeão, ação principal, jogo ao vivo), prata para informação secundária. Sem emojis na interface; ícones Material Symbols (Rounded, peso 400).
 
+## 0. Logo oficial
+
+Arquivos em `flutterflow/assets/`:
+
+| Arquivo | Uso |
+|---|---|
+| `kotc-logo.png` (1254×1254) | Original. Banner, página do campeão, cards de compartilhamento |
+| `kotc-logo-512.png` | Ícone do PWA (512), splash, cabeçalho do portal |
+| `kotc-logo-192.png` | Ícone do PWA (192), sidebar, favicon |
+
+No FlutterFlow: **Assets → Upload** os três arquivos; use o 512 em *Settings → App Icon / PWA icon*. Também envie o original para o bucket `tournament-logos/{tournament_id}/logo.png` e grave a URL em `tournaments.logo_url` (o portal mostra o logo da edição).
+
+O logo tem fundo escuro texturizado (não transparente). Ele funciona sobre `#0B0B0D`; em tamanhos menores que 40px use-o recortado em quadrado com raio 6. Para uso sobre fundos claros ou como marca d'água, peça ao designer uma versão PNG com fundo transparente.
+
+O azul do logo é um azul royal mais saturado que a paleta (`≈ #1F3FBF`). Mantenha a paleta definida (`#14243A` / `#1E3A5F`) na interface e reserve esse azul apenas para detalhes de marca (faixa diagonal do banner do portal, por exemplo).
+
 ## 1. Tokens de cor
 
 Configure em **FlutterFlow → Theme Settings → Colors**. O app é *dark-first*; o portal público usa o mesmo tema.
