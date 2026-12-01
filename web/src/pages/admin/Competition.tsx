@@ -186,7 +186,7 @@ function ScheduleModal({ tournament, onClose, onDone }: { tournament: any; onClo
           {n("min_rest_minutes", "Descanso mínimo (min)")}{n("courts", "Quadras")}{n("daily_start_time", "Início do dia")}{n("daily_end_time", "Fim do dia")}
         </div>
         <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />Refazer também os jogos que já têm horário</label>
-        <p className="hint">Jogos do mata-mata só são marcados depois dos jogos que os alimentam. Cada time descansa o mínimo configurado.</p>
+        <p className="hint">Os tempos por fase (tempo de tabela, intervalo e espera antes de cada fase) vêm da aba "Partidas e calendário" do campeonato e têm prioridade sobre os valores acima. Jogos já marcados não mudam: o mata-mata continua depois do último jogo dos grupos. Cada time descansa o mínimo configurado.</p>
         <button className="btn" disabled={busy}>{busy ? "Gerando…" : "Gerar"}</button>
       </form>
     </Modal>

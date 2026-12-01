@@ -46,6 +46,114 @@ const DEFAULT_SETTINGS = {
   max_players_per_team: 12, min_players_per_team: 5, captains_can_add_players: true, captain_additions_require_approval: false,
   strict_goal_events: false, auto_score_from_events: true,
 };
+const STAGES: [string, string][] = [["group", "Fase de grupos"], ["league", "Pontos corridos"], ["preliminary", "Preliminar"], ["round_of_16", "Oitavas"],
+  ["quarterfinal", "Quartas de final"], ["semifinal", "Semifinais"], ["third_place", "Disputa de 3º"], ["final", "Final"]];
+
+/** Kings of the Court — Edition 1 (official schedule). */
+const EDITION1: any = {
+  name: "Kings of the Court — Edition 1", slug: "kotc-edition-1", edition: 1, format: "groups_knockout", max_teams: 12,
+  venue: "10 Roxanna St, Framingham, MA 01702", start_date: "2026-12-20", end_date: "2026-12-20", registration_fee: 1000,
+  rules: { content: `# Regulamento — Kings of the Court · Edição 1
+
+## Formato
+- 12 times em 4 grupos (A, B, C e D) com 3 times cada.
+- Classificam os 2 melhores de cada grupo (8 times).
+- Mata-mata: quartas de final, semifinais e final.
+
+## Confrontos
+- QF1: 1º Grupo A x 2º Grupo B
+- QF2: 1º Grupo B x 2º Grupo A
+- QF3: 1º Grupo C x 2º Grupo D
+- QF4: 1º Grupo D x 2º Grupo C
+- SF1: Vencedor QF1 x Vencedor QF3
+- SF2: Vencedor QF2 x Vencedor QF4
+- Final: Vencedor SF1 x Vencedor SF2
+
+## Duração dos jogos
+- Fase de grupos: 15 min de jogo (7'30" + 7'30") com 3 min de intervalo. Tempo de tabela: 20 min.
+- Quartas de final: 20 min (10' + 10').
+- Semifinais: 20 min (10' + 10').
+- Final: 30 min (15' + 15').
+
+## Intervalo entre jogos
+- Fase de grupos e quartas: 10 minutos.
+- Entre as semifinais: 30 minutos.
+
+## Inscrição e premiação
+- Inscrição: $1,000 por equipe.
+- Premiação: $5,000, troféu e medalhas.` },
+  settings: {
+    timezone: "America/New_York", courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "20:00",
+    match_duration_minutes: 15, halves: 2, half_time_minutes: 3, break_between_matches_minutes: 10, min_rest_minutes: 10,
+    prize_amount: 5000,
+    groups: { count: 4, qualifiers_per_group: 2, double_round: false },
+    knockout: { draw_resolution: "penalties", third_place_match: false,
+      pairings: [{ code: "QF1", home: "1A", away: "2B" }, { code: "QF2", home: "1B", away: "2A" }, { code: "QF3", home: "1C", away: "2D" }, { code: "QF4", home: "1D", away: "2C" }],
+      next_round: [["QF1", "QF3"], ["QF2", "QF4"]] },
+    stage_timing: {
+      group: { slot_minutes: 20, gap_minutes: 10 },
+      quarterfinal: { slot_minutes: 20, gap_minutes: 10, gap_before_minutes: 20 },
+      semifinal: { slot_minutes: 20, gap_minutes: 30, gap_before_minutes: 30 },
+      final: { slot_minutes: 30, gap_minutes: 30, gap_before_minutes: 30 },
+    },
+  },
+};
+
+function PairingsEditor({ S, setS }: { S: any; setS: (path: string, v: any) => void }) {
+  const groups = Number(S.groups?.count ?? 2);
+  const q = Number(S.groups?.qualifiers_per_group ?? 2);
+  const positions: string[] = [];
+  for (let p = 1; p <= q; p++) for (let g = 0; g < groups; g++) positions.push(`${p}${String.fromCharCode(65 + g)}`);
+  const label = (c: string) => `${c[0]}º Grupo ${c.slice(1)}`;
+  const pairs: { code: string; home: string; away: string }[] = S.knockout?.pairings ?? [];
+  const next: string[][] = S.knockout?.next_round ?? [];
+  const n = positions.length / 2;
+  const valid = Number.isInteger(n) && n >= 1 && (n & (n - 1)) === 0;
+  const setPairs = (p: typeof pairs) => setS("knockout.pairings", p);
+  const used = pairs.flatMap((p) => [p.home, p.away]);
+  const dup = used.filter((x, i) => x && used.indexOf(x) !== i);
+  return (
+    <div className="card stack lg">
+      <p className="muted">Defina quem enfrenta quem na primeira fase do mata-mata depois dos grupos, na ordem em que os jogos acontecem, e quais vencedores se cruzam depois. Se ficar vazio, o sistema cruza automaticamente (1º de um grupo contra 2º de outro).</p>
+      {!valid && <div className="notice bad">Com {groups} grupos e {q} classificados por grupo são {positions.length} times — o mata-mata precisa de 2, 4, 8 ou 16 times.</div>}
+      <div className="row">
+        <button className="btn secondary sm" disabled={!valid} onClick={() => {
+          const p = Array.from({ length: n }, (_, i) => ({ code: n === 4 ? `QF${i + 1}` : n === 2 ? `SF${i + 1}` : `J${i + 1}`, home: "", away: "" }));
+          setPairs(p); setS("knockout.next_round", n >= 2 ? Array.from({ length: n / 2 }, (_, i) => [p[2 * i].code, p[2 * i + 1].code]) : []);
+        }}>Montar {n} confrontos</button>
+        {pairs.length > 0 && <button className="btn ghost sm" onClick={() => { setS("knockout.pairings", []); setS("knockout.next_round", []); }}>Usar cruzamento automático</button>}
+      </div>
+      {pairs.length > 0 && <>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Jogo</th><th>Mandante</th><th /><th>Visitante</th></tr></thead>
+          <tbody>{pairs.map((p, i) => (
+            <tr key={i}>
+              <td><input className="input" style={{ height: 36, maxWidth: 90 }} aria-label="Código" value={p.code} onChange={(e) => setPairs(pairs.map((x, j) => j === i ? { ...x, code: e.target.value.toUpperCase() } : x))} /></td>
+              {(["home", "away"] as const).map((side, si) => (
+                <td key={side} colSpan={si === 0 ? 2 : 1}>
+                  <select className="input" style={{ height: 36 }} aria-label={side} value={p[side]} onChange={(e) => setPairs(pairs.map((x, j) => j === i ? { ...x, [side]: e.target.value } : x))}>
+                    <option value="">Selecione…</option>{positions.map((c) => <option key={c} value={c}>{label(c)}</option>)}
+                  </select></td>))}
+            </tr>))}</tbody>
+        </table></div>
+        {dup.length > 0 && <div className="notice bad">Posição repetida: {[...new Set(dup)].map(label).join(", ")}.</div>}
+        {next.length > 0 && <div className="stack">
+          <span className="label">Próxima fase (quem se cruza)</span>
+          {next.map((pair, i) => (
+            <div key={i} className="row">
+              <b style={{ width: 60 }}>{pairs.length === 4 ? `SF${i + 1}` : `Jogo ${i + 1}`}</b>
+              {[0, 1].map((k) => (
+                <select key={k} className="input" style={{ height: 36, width: 140 }} aria-label={`Lado ${k + 1}`} value={pair[k] ?? ""}
+                  onChange={(e) => setS("knockout.next_round", next.map((x, j) => j === i ? (k === 0 ? [e.target.value, x[1]] : [x[0], e.target.value]) : x))}>
+                  {pairs.map((p) => <option key={p.code} value={p.code}>Vencedor {p.code}</option>)}
+                </select>))}
+            </div>))}
+        </div>}
+      </>}
+    </div>
+  );
+}
+
 const TB_ALL: [string, string][] = [["points", "Pontos"], ["wins", "Vitórias"], ["goal_difference", "Saldo de gols"], ["goals_for", "Gols marcados"],
   ["goals_against", "Menos gols sofridos"], ["head_to_head", "Confronto direto"], ["head_to_head_goal_difference", "Saldo no confronto direto"],
   ["fair_play", "Disciplina (cartões)"], ["draw_lot", "Sorteio"]];
@@ -123,9 +231,10 @@ export function TournamentEditor() {
           {!isNew && <Link className="btn secondary" to="/admin/times">Times</Link>}
           {!isNew && t.status === "completed" && <button className="btn ghost" onClick={() => setConfirm("archive")}>Arquivar</button>}
           {!isNew && ["draft", "archived"].includes(t.status) && <button className="btn ghost" onClick={() => setConfirm("delete")}>Excluir</button>}
+          <button className="btn secondary" onClick={() => { setT((s: any) => ({ ...s, ...EDITION1, settings: { ...s.settings, ...EDITION1.settings } })); toast("Formato da Edição 1 preenchido. Revise e clique em Salvar."); }}>Preencher com o formato da Edição 1</button>
           <button className="btn" onClick={save} disabled={busy}>{busy ? "Salvando…" : "Salvar"}</button>
         </>} />
-      <div className="tabs">{[["geral", "Geral"], ["partidas", "Partidas e calendário"], ["pontuacao", "Pontuação e desempate"], ["regras", "Cartões, W.O. e elenco"], ["regulamento", "Regulamento"], ...(isNew ? [] : [["premios", "Premiações"]])].map(([k, l]) =>
+      <div className="tabs">{[["geral", "Geral"], ["partidas", "Partidas e calendário"], ["pontuacao", "Pontuação e desempate"], ["matamata", "Mata-mata"], ["regras", "Cartões, W.O. e elenco"], ["regulamento", "Regulamento"], ...(isNew ? [] : [["premios", "Premiações"]])].map(([k, l]) =>
         <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === "geral" && <div className="card stack lg">
@@ -139,7 +248,9 @@ export function TournamentEditor() {
           <div className="field"><label htmlFor="venue">Local</label><input id="venue" className="input" value={t.venue ?? ""} onChange={(e) => set("venue", e.target.value)} /></div>
           <div className="field"><label htmlFor="sd">Data inicial</label><input id="sd" className="input" type="date" value={t.start_date ?? ""} onChange={(e) => set("start_date", e.target.value)} /></div>
           <div className="field"><label htmlFor="ed2">Data final</label><input id="ed2" className="input" type="date" value={t.end_date ?? ""} onChange={(e) => set("end_date", e.target.value)} /></div>
-          <div className="field"><label htmlFor="fee">Inscrição (R$, opcional)</label><input id="fee" className="input" type="number" min={0} step="0.01" value={t.registration_fee ?? ""} onChange={(e) => set("registration_fee", e.target.value)} /></div>
+          <div className="field"><label htmlFor="fee">Inscrição por equipe (US$)</label><input id="fee" className="input" type="number" min={0} step="0.01" value={t.registration_fee ?? ""} onChange={(e) => set("registration_fee", e.target.value)} /></div>
+          <div className="field"><label htmlFor="prize">Premiação (US$)</label><input id="prize" className="input" type="number" min={0} value={S.prize_amount ?? ""} onChange={(e) => setS("prize_amount", e.target.value === "" ? null : Number(e.target.value))} /></div>
+          <div className="field"><label htmlFor="mod">Modalidade</label><input id="mod" className="input" placeholder="ex.: 7x7" value={S.modality ?? ""} onChange={(e) => setS("modality", e.target.value)} /></div>
         </div>
         <div className="field"><label htmlFor="desc">Descrição</label><textarea id="desc" className="input" value={t.description ?? ""} onChange={(e) => set("description", e.target.value)} /></div>
         <label className="check"><input type="checkbox" checked={t.is_published} onChange={(e) => set("is_published", e.target.checked)} />Publicado no portal (visível sem login)</label>
@@ -168,7 +279,22 @@ export function TournamentEditor() {
         </div>
         <div className="row">{bool("knockout.third_place_match", "Disputa de 3º lugar")}{bool("league.double_round", "Pontos corridos em turno e returno")}{bool("groups.double_round", "Grupos em turno e returno")}</div>
         <div className="form-grid">{num("groups.count", "Quantidade de grupos")}{num("groups.qualifiers_per_group", "Classificados por grupo")}</div>
+        <div className="stack">
+          <span className="label">Tempo por fase (usado no calendário automático)</span>
+          <p className="hint">Tempo de tabela = duração reservada para o jogo. Intervalo = entre um jogo e o próximo da mesma fase. Antes da fase = espera quando a fase começa. Em branco usa os valores gerais acima.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Fase</th><th>Tempo de tabela (min)</th><th>Intervalo (min)</th><th>Antes da fase (min)</th></tr></thead>
+            <tbody>{STAGES.map(([k, l]) => (
+              <tr key={k}><td>{l}</td>
+                {(["slot_minutes", "gap_minutes", "gap_before_minutes"] as const).map((f) => (
+                  <td key={f}><input className="input" style={{ height: 36, maxWidth: 110 }} type="number" min={0} aria-label={`${l} ${f}`}
+                    value={S.stage_timing?.[k]?.[f] ?? ""} onChange={(e) => setS(`stage_timing.${k}.${f}`, e.target.value === "" ? null : Number(e.target.value))} /></td>))}
+              </tr>))}</tbody>
+          </table></div>
+        </div>
       </div>}
+
+      {tab === "matamata" && <PairingsEditor S={S} setS={setS} />}
 
       {tab === "pontuacao" && <div className="card stack lg">
         <div className="form-grid">{num("points.win", "Pontos por vitória")}{num("points.draw", "Pontos por empate")}{num("points.loss", "Pontos por derrota")}</div>

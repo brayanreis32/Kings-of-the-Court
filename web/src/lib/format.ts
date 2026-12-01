@@ -17,7 +17,7 @@ export const TIMEZONES: [string, string][] = [
 export function fmtDateTime(iso?: string | null): string {
   if (!iso) return "A definir";
   const d = new Date(iso);
-  return d.toLocaleString("pt-BR", { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("pt-BR", { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit", hour: "numeric", minute: "2-digit", hour12: true });
 }
 export function fmtDate(iso?: string | null): string {
   if (!iso) return "—";
@@ -25,7 +25,7 @@ export function fmtDate(iso?: string | null): string {
 }
 export function fmtTime(iso?: string | null): string {
   if (!iso) return "--:--";
-  return new Date(iso).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
 }
 export function relative(iso?: string | null): string {
   if (!iso) return "";
@@ -81,4 +81,9 @@ export const AUDIENCE_LABEL: Record<string, string> = {
 };
 export function slugify(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
+export function usd(v?: number | string | null): string {
+  if (v == null || v === "") return "";
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(v));
 }

@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { q, useLoad, useTournamentRealtime } from "../../lib/hooks";
 import { useTournament } from "../../lib/tournament";
 import type { Announcement, Team, VEvent, VMatch, VPlayerStats, VScorer, VStanding } from "../../lib/types";
-import { CATEGORY_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, FORMAT_LABEL, POSITION_LABEL, relative, TOURNAMENT_STATUS } from "../../lib/format";
+import { CATEGORY_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, FORMAT_LABEL, POSITION_LABEL, relative, TOURNAMENT_STATUS, usd } from "../../lib/format";
 import { Async, Bracket, Empty, Loading, Markdown, MatchCard, StandingsTable, StatCard, StatusBadge, TeamLogo } from "../../components/ui";
 import { PageHead } from "../../components/layouts";
 import { DrawReveal } from "../../components/DrawReveal";
@@ -60,7 +60,10 @@ export function Home() {
           <span className="muted" style={{ letterSpacing: ".28em", fontFamily: "var(--display)", textTransform: "uppercase", fontSize: 12 }}>The battle for the crown</span>
           <div className="row" style={{ gap: 8 }}>
             <span className="badge gold">{TOURNAMENT_STATUS[current.status]}</span>
+            {current.settings?.modality && <span className="badge gold">Futebol {current.settings.modality}</span>}
             <span className="badge">{FORMAT_LABEL[current.format]}</span>
+            {current.registration_fee != null && <span className="badge">Inscrição {usd(current.registration_fee)} por equipe</span>}
+            {current.settings?.prize_amount != null && <span className="badge gold">Premiação {usd(current.settings.prize_amount)}</span>}
             {current.start_date && <span className="badge">{fmtDate(current.start_date)}{current.end_date && current.end_date !== current.start_date ? ` a ${fmtDate(current.end_date)}` : ""}</span>}
           </div>
         </div>
