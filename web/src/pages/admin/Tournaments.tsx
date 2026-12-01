@@ -6,7 +6,7 @@ import { rpc, friendlyError } from "../../lib/rpc";
 import { uploadFile } from "../../lib/upload";
 import { useTournament } from "../../lib/tournament";
 import type { Tournament, VPlayerStats } from "../../lib/types";
-import { fmtDate, FORMAT_LABEL, slugify, TOURNAMENT_STATUS } from "../../lib/format";
+import { fmtDate, FORMAT_LABEL, slugify, TIMEZONES, TOURNAMENT_STATUS } from "../../lib/format";
 import { Async, ConfirmDialog, Empty, TeamLogo, useToast } from "../../components/ui";
 import { PageHead } from "../../components/layouts";
 
@@ -37,7 +37,7 @@ export function TournamentsList() {
 
 const DEFAULT_SETTINGS = {
   match_duration_minutes: 20, halves: 2, half_time_minutes: 5, break_between_matches_minutes: 10, min_rest_minutes: 30,
-  courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "22:00", timezone: "America/Sao_Paulo",
+  courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "22:00", timezone: "America/New_York",
   points: { win: 3, draw: 1, loss: 0 },
   tiebreakers: ["points", "wins", "goal_difference", "goals_for", "head_to_head", "fair_play", "draw_lot"],
   fair_play: { yellow: 1, red: 3 }, cards: { yellow_suspension_threshold: 2, red_suspension_matches: 1 },
@@ -162,6 +162,8 @@ export function TournamentEditor() {
           {num("courts", "Quantidade de quadras")}
           <div className="field"><label htmlFor="cn">Nomes das quadras</label><input id="cn" className="input" value={(S.court_names ?? []).join(", ")} onChange={(e) => setS("court_names", e.target.value.split(",").map((x: string) => x.trim()).filter(Boolean))} /><span className="hint">Separados por vírgula</span></div>
           <div className="field"><label htmlFor="ds">Início do dia</label><input id="ds" className="input" type="time" value={S.daily_start_time} onChange={(e) => setS("daily_start_time", e.target.value)} /></div>
+          <div className="field"><label htmlFor="tz">Fuso horário da quadra</label><select id="tz" className="input" value={S.timezone} onChange={(e) => setS("timezone", e.target.value)}>
+            {TIMEZONES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}{!TIMEZONES.some(([k]) => k === S.timezone) && <option value={S.timezone}>{S.timezone}</option>}</select></div>
           <div className="field"><label htmlFor="de">Fim do dia</label><input id="de" className="input" type="time" value={S.daily_end_time} onChange={(e) => setS("daily_end_time", e.target.value)} /></div>
         </div>
         <div className="row">{bool("knockout.third_place_match", "Disputa de 3º lugar")}{bool("league.double_round", "Pontos corridos em turno e returno")}{bool("groups.double_round", "Grupos em turno e returno")}</div>
