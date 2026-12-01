@@ -108,15 +108,15 @@ function TeamEditor({ team, tournamentId, onClose, onSaved }: { team: Partial<Te
           <span className="hint">Se a pessoa ainda não tiver conta, recebe um convite individual por e-mail.</span></div>
         <div className="field"><label htmlFor="nt">Observações internas</label><textarea id="nt" className="input" style={{ minHeight: 70 }} value={priv.notes ?? ""} onChange={(e) => setPriv({ ...priv, notes: e.target.value })} /></div>
         <div className="row between">
-          {t.id ? <button type="button" className="btn ghost" onClick={() => setDel(true)}>Remover time</button> : <span />}
+          {t.id ? <button type="button" className="btn ghost" onClick={() => setDel(true)}>Excluir time</button> : <span />}
           <button className="btn" disabled={busy}>{busy ? "Salvando…" : "Salvar time"}</button>
         </div>
       </form>
-      {del && <ConfirmDialog title="Remover time" destructive confirmLabel="Remover" message="Remove o time e o elenco desta edição. A remoção fica registrada na auditoria. Se o time já tem jogos, prefira marcá-lo como Desistente."
-        onClose={() => setDel(false)} onConfirm={async () => {
-          const r = await supabase.from("teams").delete().eq("id", t.id!);
-          if (r.error) return toast(friendlyError(r.error.message), "error");
-          toast("Time removido."); onSaved(); onClose();
+      {del && <ConfirmDialog title="Excluir time" destructive requireReason confirmLabel="Excluir" message="Apaga o time, o elenco desta edição e os pagamentos dele. Fica registrado na auditoria. Se o time já jogou, use antes 'Zerar jogos e sorteio' no campeonato."
+        onClose={() => setDel(false)} onConfirm={async (reason) => {
+          const r = await rpc("delete_team", { p_team_id: t.id, p_reason: reason });
+          if (!r.ok) return toast(r.error, "error");
+          toast("Time excluído."); onSaved(); onClose();
         }} />}
     </Modal>
   );

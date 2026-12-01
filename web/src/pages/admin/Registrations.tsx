@@ -30,6 +30,8 @@ export function RegistrationsAdmin() {
   useTournamentRealtime(tid, () => st.reload(true));
   const [review, setReview] = useState<{ pay: any; approve: boolean } | null>(null);
   const [cash, setCash] = useState<any>(null);
+  const [delTeam, setDelTeam] = useState<any>(null);
+  const [delPay, setDelPay] = useState<any>(null);
   const [cashAmount, setCashAmount] = useState("");
   if (!current) return <Empty title="Crie um campeonato primeiro" action={<Link className="btn" to="/admin/campeonato/novo">Nova edição</Link>} />;
 
@@ -102,11 +104,35 @@ export function RegistrationsAdmin() {
                         <td className="r"><div className="row nowrap" style={{ justifyContent: "flex-end" }}>
                           <Link className="btn ghost sm" to={`/admin/participantes/${t.id}`}>Elenco</Link>
                           <button className="btn secondary sm" onClick={() => { setCash(t); setCashAmount(String(Math.max(fee - conf, 0))); }}>Registrar pagamento</button>
+                          <button className="btn ghost sm" onClick={() => setDelTeam(t)}>Excluir</button>
                         </div></td>
                       </tr>);
                   })}</tbody>
                 </table></div>)}
             </div>
+            {d.pays.length > 0 && <div className="section"><h2>Histórico de pagamentos</h2>
+              <div className="table-wrap"><table>
+                <thead><tr><th>Quando</th><th>Time</th><th>Valor</th><th>Meio</th><th>Status</th><th /></tr></thead>
+                <tbody>{d.pays.map((p) => (
+                  <tr key={p.id}><td className="small">{fmtDateTime(p.created_at)}</td><td>{d.teams.find((x) => x.id === p.team_id)?.name}</td>
+                    <td className="num">{usd(p.amount)}</td><td className="muted">{p.method}</td>
+                    <td><span className={`badge ${p.status === "confirmed" ? "ok" : p.status === "rejected" ? "bad" : "paused"}`}>{p.status === "confirmed" ? "Confirmado" : p.status === "rejected" ? "Recusado" : "Em análise"}</span></td>
+                    <td className="r"><div className="row nowrap" style={{ justifyContent: "flex-end" }}>
+                      {p.receipt_path && <button className="btn ghost sm" onClick={() => openReceipt(p.receipt_path)}>Comprovante</button>}
+                      <button className="btn ghost sm" onClick={() => setDelPay(p)}>Excluir</button></div></td></tr>))}</tbody>
+              </table></div></div>}
+            {delTeam && <ConfirmDialog title={`Excluir ${delTeam.name}`} destructive requireReason confirmLabel="Excluir"
+              message="Apaga a inscrição, o elenco e os pagamentos deste time. A conta do capitão continua (exclua em Usuários, se quiser)."
+              onClose={() => setDelTeam(null)} onConfirm={async (reason) => {
+                const r = await rpc("delete_team", { p_team_id: delTeam.id, p_reason: reason });
+                setDelTeam(null); toast(r.ok ? "Time excluído." : r.error, r.ok ? "ok" : "error"); st.reload(true);
+              }} />}
+            {delPay && <ConfirmDialog title="Excluir pagamento" destructive requireReason confirmLabel="Excluir"
+              message={`Remove o lançamento de ${usd(delPay.amount)}. O status do time é recalculado.`}
+              onClose={() => setDelPay(null)} onConfirm={async (reason) => {
+                const r = await rpc("delete_payment", { p_payment_id: delPay.id, p_reason: reason });
+                setDelPay(null); toast(r.ok ? "Pagamento excluído." : r.error, r.ok ? "ok" : "error"); st.reload(true);
+              }} />}
             {review && <ConfirmDialog title={review.approve ? "Aprovar pagamento" : "Recusar pagamento"} requireReason={!review.approve} destructive={!review.approve}
               confirmLabel={review.approve ? "Aprovar" : "Recusar"}
               message={review.approve ? `Confirma o recebimento de ${usd(review.pay.amount)}? Com o sinal mínimo pago o time passa a "Inscrito".` : "Explique o motivo (ex.: comprovante ilegível). O capitão poderá enviar outro."}

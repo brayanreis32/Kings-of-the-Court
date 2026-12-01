@@ -169,7 +169,7 @@ export function TournamentEditor() {
   const [t, setT] = useState<any>(null);
   const [tab, setTab] = useState("geral");
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<null | "delete" | "archive">(null);
+  const [confirm, setConfirm] = useState<null | "delete" | "archive" | "reset">(null);
 
   useEffect(() => {
     if (isNew) {
@@ -232,7 +232,8 @@ export function TournamentEditor() {
         actions={<>
           {!isNew && <Link className="btn secondary" to="/admin/times">Times</Link>}
           {!isNew && t.status === "completed" && <button className="btn ghost" onClick={() => setConfirm("archive")}>Arquivar</button>}
-          {!isNew && ["draft", "archived"].includes(t.status) && <button className="btn ghost" onClick={() => setConfirm("delete")}>Excluir</button>}
+          {!isNew && <button className="btn ghost" onClick={() => setConfirm("reset")}>Zerar jogos e sorteio</button>}
+          {!isNew && <button className="btn ghost" onClick={() => setConfirm("delete")}>Excluir campeonato</button>}
           <button className="btn secondary" onClick={() => { setT((s: any) => ({ ...s, ...EDITION1, settings: { ...s.settings, ...EDITION1.settings } })); toast("Formato da Edição 1 preenchido. Revise e clique em Salvar."); }}>Preencher com o formato da Edição 1</button>
           <button className="btn" onClick={save} disabled={busy}>{busy ? "Salvando…" : "Salvar"}</button>
         </>} />
@@ -348,15 +349,25 @@ export function TournamentEditor() {
 
       {tab === "premios" && !isNew && <Awards tournamentId={id!} />}
 
-      {confirm && <ConfirmDialog title={confirm === "delete" ? "Excluir campeonato" : "Arquivar campeonato"} destructive={confirm === "delete"}
-        message={confirm === "delete" ? "Remove a edição e todos os seus dados. Edições com sorteio oficial não podem ser excluídas — arquive-as." : "A edição sai de destaque e fica no histórico."}
-        confirmLabel={confirm === "delete" ? "Excluir" : "Arquivar"} onClose={() => setConfirm(null)}
-        onConfirm={async () => {
-          const r = confirm === "delete" ? await supabase.from("tournaments").delete().eq("id", id!) : await supabase.from("tournaments").update({ status: "archived" }).eq("id", id!);
-          setConfirm(null);
-          if (r.error) return toast(friendlyError(r.error.message), "error");
-          toast(confirm === "delete" ? "Campeonato excluído." : "Campeonato arquivado.");
-          await reloadList(); nav("/admin/campeonatos");
+      {confirm && <ConfirmDialog
+        title={confirm === "delete" ? "Excluir campeonato" : confirm === "reset" ? "Zerar jogos e sorteio" : "Arquivar campeonato"}
+        destructive={confirm !== "archive"} requireReason={confirm !== "archive"}
+        message={confirm === "delete" ? `Apaga "${t.name}" por completo: times, elencos, jogos, sorteio, resultados e pagamentos. Não dá para desfazer. Fica registrado na auditoria.`
+          : confirm === "reset" ? "Apaga sorteio, jogos, resultados, classificação e premiações desta edição. Os times, elencos e pagamentos continuam. Use para refazer os testes."
+          : "A edição sai de destaque e fica no histórico."}
+        confirmLabel={confirm === "delete" ? "Excluir tudo" : confirm === "reset" ? "Zerar" : "Arquivar"} onClose={() => setConfirm(null)}
+        onConfirm={async (reason) => {
+          const kind = confirm; setConfirm(null);
+          if (kind === "archive") {
+            const r = await supabase.from("tournaments").update({ status: "archived" }).eq("id", id!);
+            if (r.error) return toast(friendlyError(r.error.message), "error");
+            toast("Campeonato arquivado."); await reloadList(); return nav("/admin/campeonatos");
+          }
+          const r = await rpc(kind === "delete" ? "delete_tournament" : "reset_competition", { p_tournament_id: id, p_reason: reason });
+          if (!r.ok) return toast(r.error, "error");
+          toast(kind === "delete" ? "Campeonato excluído." : "Jogos e sorteio zerados. Os times continuam.");
+          await reloadList();
+          if (kind === "delete") nav("/admin/campeonatos");
         }} />}
     </>
   );
