@@ -6,13 +6,18 @@
 #   SUPABASE_ACCESS_TOKEN  personal access token — supabase.com/dashboard/account/tokens
 #   SUPABASE_DB_PASSWORD   database password chosen when the project was created
 # Repository VARIABLES (same page → Variables):
-#   SUPABASE_PROJECT_REF   code after /project/ in the dashboard URL
+#   SUPABASE_PROJECT_REF   (optional) code after /project/ in the dashboard URL — defaults to the production project
 #   ADMIN_EMAIL            (optional) e-mail of the first administrator — receives the invitation
 #   SITE_URL               (optional) defaults to https://<owner>.github.io/<repo>/
 name: Deploy Supabase backend
 
 on:
   workflow_dispatch:
+    inputs:
+      admin_email:
+        description: "E-mail do primeiro administrador (opcional)"
+        required: false
+        default: ""
 
 jobs:
   deploy:
@@ -20,8 +25,8 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF || 'pvyftlibbiphuciqwsxv' }}
+      ADMIN_EMAIL: ${{ inputs.admin_email || vars.ADMIN_EMAIL }}
       SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
     steps:
       - uses: actions/checkout@v4
