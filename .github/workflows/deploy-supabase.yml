@@ -45,18 +45,20 @@ jobs:
           version: latest
 
       - name: Link project
-        run: supabase link --project-ref "$REF" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$REF"
 
       - name: Apply database migrations
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --linked --include-all --yes
 
       - name: Edge Function secrets
         run: |
           ORIGIN=$(echo "$SITE_URL" | sed -E 's#(https?://[^/]+).*#\1#')
-          supabase secrets set --project-ref "$REF" SITE_URL="$SITE_URL" ALLOWED_ORIGIN="$ORIGIN"
+          supabase secrets set --yes --project-ref "$REF" SITE_URL="$SITE_URL" ALLOWED_ORIGIN="$ORIGIN"
 
-      - name: Deploy Edge Function
-        run: supabase functions deploy send-invitation --project-ref "$REF"
+      - name: Deploy Edge Functions
+        run: |
+          supabase functions deploy send-invitation --yes --project-ref "$REF" --use-api
+          supabase functions deploy register-team --no-verify-jwt --yes --project-ref "$REF" --use-api
 
       - name: Login settings (invitation only, redirect to the site)
         run: |

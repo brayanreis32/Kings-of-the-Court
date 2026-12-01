@@ -11,6 +11,7 @@ import { Async, Empty, MatchCard, StatCard, TeamLogo, useToast } from "../../com
 import { PageHead } from "../../components/layouts";
 import { AnnouncementCard, MatchesPage, RosterTable } from "../public";
 import { TeamParticipants } from "../admin/Teams";
+import { PaymentStep } from "../public/Registration";
 
 /** The team the logged-in captain/player belongs to in the most recent edition. */
 export function useMyTeam() {
@@ -32,14 +33,15 @@ export function TeamDashboard() {
   const { teamId, tournamentId, isCaptain, participation } = useMyTeam();
   const st = useLoad(async () => {
     if (!teamId) return null;
-    const [team, stats, matches, me, ann] = await Promise.all([
+    const [team, stats, matches, me, ann, draw] = await Promise.all([
       q<any>(supabase.from("teams").select("*, tournaments(name, edition)").eq("id", teamId).single()),
       q<any>(supabase.from("v_team_stats").select("*").eq("team_id", teamId).maybeSingle()),
       q<VMatch[]>(supabase.from("v_matches").select("*").or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`).order("scheduled_at", { nullsFirst: false })),
       ctx?.player ? q<VPlayerStats | null>(supabase.from("v_player_stats").select("*").eq("player_id", ctx.player.id).eq("team_id", teamId).maybeSingle()) : Promise.resolve(null),
       q<Announcement[]>(supabase.from("v_my_announcements").select("*").or(`tournament_id.eq.${tournamentId},tournament_id.is.null`).order("pinned", { ascending: false }).order("published_at", { ascending: false }).limit(6)),
+      q<any>(supabase.from("draws").select("id, published_at").eq("tournament_id", tournamentId!).eq("status", "published").limit(1).maybeSingle()),
     ]);
-    return { team, stats, matches, me, ann };
+    return { team, stats, matches, me, ann, draw };
   }, [teamId]);
   useTournamentRealtime(tournamentId, () => st.reload(true));
   if (!teamId) return <NoTeam />;
@@ -64,6 +66,18 @@ export function TeamDashboard() {
               </div>
             </div>
           </div>
+          {d.draw ? (
+            <Link to="/sorteio" className="notice row between" style={{ color: "inherit" }}><span><b>O sorteio dos grupos foi realizado.</b> {d.team.group_name ? `Seu time está no Grupo ${d.team.group_name}.` : ""}</span><span className="gold">Ver sorteio →</span></Link>
+          ) : (
+            <Link to="/sorteio" className="notice row between" style={{ color: "inherit" }}><span>O sorteio dos grupos será feito ao vivo pelo sistema. Abra a página Sorteio na hora para acompanhar.</span><span className="gold">Abrir →</span></Link>
+          )}
+          {isCaptain && (d.team.status === "pending" || d.team.status === "registered") && (
+            <div className="section">
+              <h2>{d.team.status === "pending" ? "Inscrição aguardando pagamento" : "Pagamento da inscrição"}</h2>
+              {d.team.status === "pending" && <div className="notice">Seu time só entra no sorteio depois que a organização confirmar o pagamento mínimo.</div>}
+              <PaymentStep teamId={teamId} compact />
+            </div>
+          )}
           <div className="grid g4">
             <StatCard label="Jogos do time" value={d.stats?.played ?? 0} />
             <StatCard label="Vitórias" value={d.stats?.wins ?? 0} />

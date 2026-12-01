@@ -7,6 +7,8 @@ import { AppLayout, PublicLayout } from "./components/layouts";
 import { Empty, Loading, ToastProvider } from "./components/ui";
 import * as P from "./pages/public";
 import { ForgotPage, LoginPage, PanelRouter, SetPasswordPage } from "./pages/auth";
+import { RegistrationPage } from "./pages/public/Registration";
+import { RegistrationsAdmin } from "./pages/admin/Registrations";
 import { AdminDashboard } from "./pages/admin/Dashboard";
 import { TournamentEditor, TournamentsList } from "./pages/admin/Tournaments";
 import { ParticipantsAdmin, TeamsAdmin } from "./pages/admin/Teams";
@@ -29,7 +31,7 @@ function TeamArea() {
     "Meu time", ["/area", "Início"], ["/area/perfil", "Meu perfil"], ["/area/elenco", "Meu elenco"],
     ...(isCaptain ? [["/area/participantes", "Participantes"] as [string, string]] : []),
     ["/area/jogos", "Meus jogos"], ["/area/avisos", "Avisos"],
-    "Campeonato", ["/classificacao", "Classificação"], ["/chaveamento", "Chaveamento"], ["/artilharia", "Artilharia"], ["/estatisticas", "Estatísticas"], ["/regulamento", "Regulamento"],
+    "Campeonato", ["/sorteio", "Sorteio"], ["/classificacao", "Classificação"], ["/chaveamento", "Chaveamento"], ["/artilharia", "Artilharia"], ["/estatisticas", "Estatísticas"], ["/regulamento", "Regulamento"],
   ];
   return <AppLayout items={items} title={isCaptain ? "Área do capitão" : "Área do jogador"} />;
 }
@@ -39,7 +41,7 @@ function AdminArea() {
   const admin = ctx?.role === "admin";
   const items: ([string, string] | string)[] = admin ? [
     "Geral", ["/admin", "Dashboard"], ["/admin/campeonatos", "Campeonatos"],
-    "Equipes", ["/admin/times", "Times"], ["/admin/participantes", "Jogadores e participantes"],
+    "Equipes", ["/admin/inscricoes", "Inscrições e pagamentos"], ["/admin/times", "Times"], ["/admin/participantes", "Jogadores e participantes"],
     "Competição", ["/admin/sorteio", "Sorteio"], ["/admin/jogos", "Jogos e resultados"], ["/admin/classificacao", "Classificação"],
     "Comunicação", ["/admin/avisos", "Avisos"], ["/admin/solicitacoes", "Solicitações"],
     "Sistema", ["/admin/usuarios", "Usuários"], ["/admin/auditoria", "Auditoria"],
@@ -85,6 +87,7 @@ export default function App() {
             <Route path="campeao" element={<P.ChampionPage />} />
             <Route path="historico" element={<P.HistoryPage />} />
             <Route path="sorteio" element={<P.DrawPublicPage />} />
+            <Route path="inscricao/:slug" element={<RegistrationPage />} />
           </Route>
           <Route path="entrar" element={<LoginPage />} />
           <Route path="recuperar-senha" element={<ForgotPage />} />
@@ -102,6 +105,7 @@ export default function App() {
             <Route path="participantes" element={<Guard roles={["admin"]}><ParticipantsAdmin /></Guard>} />
             <Route path="participantes/:teamId" element={<Guard roles={["admin"]}><ParticipantsAdmin /></Guard>} />
             <Route path="sorteio" element={<Guard roles={["admin"]}><DrawAdmin /></Guard>} />
+            <Route path="inscricoes" element={<Guard roles={["admin"]}><RegistrationsAdmin /></Guard>} />
             <Route path="avisos" element={<Guard roles={["admin"]}><AnnouncementsAdmin /></Guard>} />
             <Route path="solicitacoes" element={<Guard roles={["admin"]}><RequestsAdmin /></Guard>} />
             <Route path="usuarios" element={<Guard roles={["admin"]}><UsersAdmin /></Guard>} />

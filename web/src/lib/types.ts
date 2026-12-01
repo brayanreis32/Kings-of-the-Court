@@ -34,11 +34,12 @@ export interface VScorer {
 export interface VEvent {
   id: string; match_id: string; team_id: string; player_id: string | null; event_type: string; minute: number | null;
   description: string | null; player_name: string | null; team_short: string; jersey_number: number | null; created_at: string;
+  assist_player_id?: string | null; assist_player_name?: string | null; assist_jersey_number?: number | null;
 }
 export interface VPlayerStats {
   roster_id: string; tournament_id: string; team_id: string; player_id: string; jersey_number: number | null; position: string | null;
   roster_status: string; player_name: string; player_photo: string | null; profile_id: string | null; team_name: string;
-  team_short: string; team_logo: string | null; matches_played: number; goals: number; own_goals: number; yellow_cards: number; red_cards: number;
+  team_short: string; team_logo: string | null; matches_played: number; goals: number; own_goals: number; yellow_cards: number; red_cards: number; assists?: number;
 }
 export interface Announcement {
   id: string; tournament_id: string | null; title: string; content: string; category: string; audience: string;

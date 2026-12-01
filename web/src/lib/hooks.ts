@@ -44,7 +44,7 @@ export function useTournamentRealtime(tournamentId: string | null | undefined, o
     const fire = () => { window.clearTimeout(timer); timer = window.setTimeout(() => cb.current(), 400); };
     const filter = `tournament_id=eq.${tournamentId}`;
     const ch = supabase.channel(`kotc-${tournamentId}-${Math.random().toString(36).slice(2)}`);
-    for (const table of ["matches", "match_events", "standings", "draws", "announcements", "tournament_awards", "teams"]) {
+    for (const table of ["matches", "match_events", "standings", "draws", "announcements", "tournament_awards", "teams", "team_payments"]) {
       ch.on("postgres_changes", { event: "*", schema: "public", table, filter }, fire);
     }
     ch.on("postgres_changes", { event: "UPDATE", schema: "public", table: "tournaments", filter: `id=eq.${tournamentId}` }, fire);

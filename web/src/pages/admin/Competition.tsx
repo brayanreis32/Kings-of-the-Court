@@ -44,14 +44,21 @@ export function DrawAdmin() {
         const active = d.draws.find((x) => x.status !== "cancelled");
         const size = 2 ** Math.ceil(Math.log2(Math.max(chosen.size, 2)));
         const nByes = size - chosen.size;
-        const run = async () => {
+        const run = async (live: boolean) => {
           setBusy(true);
           const opts: any = {};
           if (current.format === "knockout" && byes.size) opts.bye_team_ids = [...byes].filter((x) => chosen.has(x));
           if (current.format.startsWith("groups")) { if (groups) opts.group_count = Number(groups); if (byes.size) opts.seeded_team_ids = [...byes]; }
-          const r = await rpc("perform_draw", { p_tournament_id: current.id, p_team_ids: [...chosen], p_options: opts });
+          const r = await rpc<{ id: string }>("perform_draw", { p_tournament_id: current.id, p_team_ids: [...chosen], p_options: opts });
+          if (!r.ok) { setBusy(false); return toast(r.error, "error"); }
+          if (live) {
+            const c = await rpc("confirm_draw", { p_draw_id: r.data.id });
+            const p = c.ok ? await rpc("publish_draw", { p_draw_id: r.data.id }) : c;
+            setBusy(false);
+            if (!p.ok) { st.reload(true); return toast(p.error, "error"); }
+            toast("Sorteio realizado e publicado ao vivo. Jogos criados."); return st.reload(true);
+          }
           setBusy(false);
-          if (!r.ok) return toast(r.error, "error");
           toast("Sorteio realizado. Confira e confirme."); st.reload(true);
         };
         const act = async (fn: string, msg: string) => { setBusy(true); const r = await rpc(fn, { p_draw_id: active.id }); setBusy(false); if (!r.ok) return toast(r.error, "error"); toast(msg); st.reload(true); };
@@ -76,7 +83,7 @@ export function DrawAdmin() {
               <div className="card stack lg">
                 <h2>Novo sorteio</h2>
                 {eligible.length < 2 ? <p className="muted">Cadastre pelo menos 2 times inscritos ou confirmados.</p> : <>
-                  <p className="muted">Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
+                  <p className="muted">Entram só os times inscritos/confirmados (com o sinal aprovado). Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
                   <div className="table-wrap"><table>
                     <thead><tr><th>Participa</th><th>Time</th>{current.format !== "league" && <th>{current.format === "knockout" ? "Entrada direta" : "Cabeça de chave"}</th>}</tr></thead>
                     <tbody>{eligible.map((t) => (
@@ -88,7 +95,11 @@ export function DrawAdmin() {
                   </table></div>
                   {current.format === "knockout" && <p className="muted">{chosen.size} times → chave de {size}: {nByes > 0 ? `${nByes} entram direto na 2ª fase e ${chosen.size - nByes} disputam a preliminar (${(chosen.size - nByes) / 2} jogos).` : "todos jogam a primeira fase."} {byes.size > 0 && `Marcados para entrada direta: ${byes.size}${byes.size > nByes ? " (mais que o número de vagas; os excedentes viram cabeças de chave)" : ""}.`}</p>}
                   {current.format.startsWith("groups") && <div className="field" style={{ maxWidth: 220 }}><label htmlFor="gc">Número de grupos</label><input id="gc" className="input" type="number" min={1} placeholder={String(current.settings?.groups?.count ?? 2)} value={groups} onChange={(e) => setGroups(e.target.value)} /></div>}
-                  <div><button className="btn lg" disabled={busy || chosen.size < 2} onClick={run}>{busy ? "Sorteando…" : "Executar sorteio"}</button></div>
+                  <div className="row">
+                    <button className="btn lg" disabled={busy || chosen.size < 2} onClick={() => run(true)}>{busy ? "Sorteando…" : "Sortear ao vivo (já publica para todos)"}</button>
+                    <button className="btn secondary lg" disabled={busy || chosen.size < 2} onClick={() => run(false)}>Sortear para conferir antes</button>
+                  </div>
+                  <p className="hint">"Ao vivo" sorteia, confirma e publica de uma vez: quem estiver com a página Sorteio aberta (capitães, jogadores, público) vê a animação na hora. Link: {`${window.location.origin}${window.location.pathname}#/sorteio`}</p>
                 </>}
               </div>
             )}
@@ -186,7 +197,7 @@ function ScheduleModal({ tournament, onClose, onDone }: { tournament: any; onClo
           {n("min_rest_minutes", "Descanso mínimo (min)")}{n("courts", "Quadras")}{n("daily_start_time", "Início do dia")}{n("daily_end_time", "Fim do dia")}
         </div>
         <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />Refazer também os jogos que já têm horário</label>
-        <p className="hint">Jogos do mata-mata só são marcados depois dos jogos que os alimentam. Cada time descansa o mínimo configurado.</p>
+        <p className="hint">Os tempos por fase (tempo de tabela, intervalo e espera antes de cada fase) vêm da aba "Partidas e calendário" do campeonato e têm prioridade sobre os valores acima. Jogos já marcados não mudam: o mata-mata continua depois do último jogo dos grupos. Cada time descansa o mínimo configurado.</p>
         <button className="btn" disabled={busy}>{busy ? "Gerando…" : "Gerar"}</button>
       </form>
     </Modal>
@@ -325,8 +336,8 @@ export function LiveMatch() {
           </div>
 
           {eventFor && <EventModal m={m} team={eventFor.team} teamName={teamName(eventFor.team)} defaultType={eventFor.type} players={players.filter((p) => p.team_id === eventFor.team)}
-            onClose={() => setEventFor(null)} onSave={async (type, player, minute, desc) => {
-              const ok = await call("add_match_event", { p_match_id: m.id, p_team_id: eventFor.team, p_event_type: type, p_player_id: player || null, p_minute: minute === "" ? null : Number(minute), p_description: desc || null }, `${EVENT_LABEL[type]} registrado.`);
+            onClose={() => setEventFor(null)} onSave={async (type, player, minute, desc, assist) => {
+              const ok = await call("add_match_event", { p_match_id: m.id, p_team_id: eventFor.team, p_event_type: type, p_player_id: player || null, p_minute: minute === "" ? null : Number(minute), p_description: desc || null, p_assist_player_id: assist || null }, `${EVENT_LABEL[type]} registrado.`);
               if (ok) setEventFor(null);
             }} />}
           {finalizing && <FinalizeModal m={m} onClose={() => setFinalizing(false)} onDone={() => { setFinalizing(false); st.reload(true); }} />}
@@ -342,19 +353,24 @@ export function LiveMatch() {
   );
 }
 
-function EventModal({ m, teamName, defaultType, players, onClose, onSave }: { m: VMatch; team: string; teamName: string; defaultType: string; players: VPlayerStats[]; onClose: () => void; onSave: (type: string, player: string, minute: string, desc: string) => void }) {
+function EventModal({ m, teamName, defaultType, players, onClose, onSave }: { m: VMatch; team: string; teamName: string; defaultType: string; players: VPlayerStats[]; onClose: () => void; onSave: (type: string, player: string, minute: string, desc: string, assist: string) => void }) {
   const [type, setType] = useState(defaultType);
   const [player, setPlayer] = useState("");
+  const [assist, setAssist] = useState("");
+  const isGoal = type === "goal" || type === "penalty_goal";
   const [minute, setMinute] = useState(m.status === "live" && m.scheduled_at ? "" : "");
   const [desc, setDesc] = useState("");
   return (
     <Modal title={`${teamName}`} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); onSave(type, player, minute, desc); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); onSave(type, player, minute, desc, isGoal ? assist : ""); }}>
         <div className="row">{Object.entries(EVENT_LABEL).map(([k, v]) => <button type="button" key={k} className={`btn sm ${type === k ? "" : "secondary"}`} onClick={() => setType(k)}>{v}</button>)}</div>
         {type === "own_goal" && <p className="hint">Gol contra: escolha o jogador deste time que marcou contra. O gol conta para o adversário.</p>}
         <div className="field"><label htmlFor="ep">Jogador</label>
           <select id="ep" className="input" value={player} onChange={(e) => setPlayer(e.target.value)}><option value="">Não informado</option>
             {players.map((p) => <option key={p.player_id} value={p.player_id}>{p.jersey_number != null ? `#${p.jersey_number} ` : ""}{p.player_name}</option>)}</select></div>
+        {isGoal && <div className="field"><label htmlFor="ea">Assistência (opcional)</label>
+          <select id="ea" className="input" value={assist} onChange={(e) => setAssist(e.target.value)}><option value="">Sem assistência</option>
+            {players.filter((p) => p.player_id !== player).map((p) => <option key={p.player_id} value={p.player_id}>{p.jersey_number != null ? `#${p.jersey_number} ` : ""}{p.player_name}</option>)}</select></div>}
         <div className="form-grid">
           <div className="field"><label htmlFor="em">Minuto</label><input id="em" className="input" type="number" min={0} max={200} inputMode="numeric" value={minute} onChange={(e) => setMinute(e.target.value)} /></div>
           <div className="field"><label htmlFor="ed">Observação</label><input id="ed" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>

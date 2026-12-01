@@ -132,6 +132,7 @@ export function UsersAdmin() {
   const [inv, setInv] = useState(false);
   const [perm, setPerm] = useState<any>(null);
   const [roleChange, setRoleChange] = useState<{ p: any; role: string } | null>(null);
+  const [delUser, setDelUser] = useState<any>(null);
   const [filter, setFilter] = useState("");
   return (
     <>
@@ -150,6 +151,7 @@ export function UsersAdmin() {
               <td className="r"><div className="row nowrap" style={{ justifyContent: "flex-end" }}>
                 {p.role === "operator" && <button className="btn ghost sm" onClick={() => setPerm({ ...p, permissions: { ...PERM_DEFAULT, ...p.permissions } })}>Permissões</button>}
                 {p.id !== ctx?.profile.id && <button className="btn ghost sm" onClick={async () => { const r = await rpc("set_account_active", { p_profile_id: p.id, p_active: !p.is_active, p_reason: p.is_active ? "Desativado pelo administrador" : "Reativado pelo administrador" }); toast(r.ok ? "Conta atualizada." : r.error, r.ok ? "ok" : "error"); st.reload(true); }}>{p.is_active ? "Desativar" : "Reativar"}</button>}
+                {p.id !== ctx?.profile.id && <button className="btn ghost sm" onClick={() => setDelUser(p)}>Excluir</button>}
               </div></td>
             </tr>))}</tbody>
         </table></div>
@@ -157,6 +159,12 @@ export function UsersAdmin() {
       {roleChange && <ConfirmDialog title="Alterar papel" requireReason confirmLabel="Alterar"
         message={`${roleChange.p.full_name}: ${ROLE_LABEL[roleChange.p.role]} → ${ROLE_LABEL[roleChange.role]}. A alteração fica registrada na auditoria.`}
         onClose={() => setRoleChange(null)} onConfirm={async (reason) => { const r = await rpc("set_user_role", { p_profile_id: roleChange.p.id, p_role: roleChange.role, p_reason: reason }); setRoleChange(null); toast(r.ok ? "Papel alterado." : r.error, r.ok ? "ok" : "error"); st.reload(true); }} />}
+      {delUser && <ConfirmDialog title={`Excluir conta de ${delUser.full_name || delUser.email}`} destructive requireReason confirmLabel="Excluir conta"
+        message="Apaga o login desta pessoa. Gols e participações dela continuam no histórico, sem a conta. Para entrar de novo, ela precisa de um novo convite ou inscrição."
+        onClose={() => setDelUser(null)} onConfirm={async (reason) => {
+          const r = await rpc("delete_user_account", { p_profile_id: delUser.id, p_reason: reason });
+          setDelUser(null); toast(r.ok ? "Conta excluída." : r.error, r.ok ? "ok" : "error"); st.reload(true);
+        }} />}
       {perm && <Modal title={`Permissões de ${perm.full_name}`} onClose={() => setPerm(null)}>
         <div className="stack">{PERMS.map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={!!perm.permissions[k]} onChange={(e) => setPerm({ ...perm, permissions: { ...perm.permissions, [k]: e.target.checked } })} />{l}</label>)}</div>
         <button className="btn" onClick={async () => { const r = await rpc("set_operator_permissions", { p_profile_id: perm.id, p_permissions: perm.permissions }); toast(r.ok ? "Permissões salvas." : r.error, r.ok ? "ok" : "error"); setPerm(null); st.reload(true); }}>Salvar</button>

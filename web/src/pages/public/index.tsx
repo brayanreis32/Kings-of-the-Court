@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { q, useLoad, useTournamentRealtime } from "../../lib/hooks";
 import { useTournament } from "../../lib/tournament";
 import type { Announcement, Team, VEvent, VMatch, VPlayerStats, VScorer, VStanding } from "../../lib/types";
-import { CATEGORY_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, FORMAT_LABEL, POSITION_LABEL, relative, TOURNAMENT_STATUS } from "../../lib/format";
+import { CATEGORY_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, FORMAT_LABEL, POSITION_LABEL, relative, TOURNAMENT_STATUS, usd } from "../../lib/format";
 import { Async, Bracket, Empty, Loading, Markdown, MatchCard, StandingsTable, StatCard, StatusBadge, TeamLogo } from "../../components/ui";
 import { PageHead } from "../../components/layouts";
 import { DrawReveal } from "../../components/DrawReveal";
@@ -60,7 +60,10 @@ export function Home() {
           <span className="muted" style={{ letterSpacing: ".28em", fontFamily: "var(--display)", textTransform: "uppercase", fontSize: 12 }}>The battle for the crown</span>
           <div className="row" style={{ gap: 8 }}>
             <span className="badge gold">{TOURNAMENT_STATUS[current.status]}</span>
+            {current.settings?.modality && <span className="badge gold">Futebol {current.settings.modality}</span>}
             <span className="badge">{FORMAT_LABEL[current.format]}</span>
+            {current.registration_fee != null && <span className="badge">Inscrição {usd(current.registration_fee)} por equipe</span>}
+            {current.settings?.prize_amount != null && <span className="badge gold">Premiação {usd(current.settings.prize_amount)}</span>}
             {current.start_date && <span className="badge">{fmtDate(current.start_date)}{current.end_date && current.end_date !== current.start_date ? ` a ${fmtDate(current.end_date)}` : ""}</span>}
           </div>
         </div>
@@ -226,7 +229,8 @@ export function EventList({ ev, homeId, onRemove }: { ev: VEvent[]; homeId: stri
         <div key={e.id} className="ev">
           <span className="m num">{e.minute != null ? `${e.minute}'` : "—"}</span>
           {e.event_type.includes("card") ? <i className={`ico-card${e.event_type === "red_card" ? " red" : ""}`} /> : e.event_type.includes("goal") ? <i className="ico-ball" /> : <i />}
-          <span className="ellipsis">{e.player_name ?? "Jogador não informado"}{e.jersey_number != null ? ` #${e.jersey_number}` : ""} <span className="muted">· {e.team_short}{e.team_id === homeId ? " (casa)" : ""}</span></span>
+          <span className="ellipsis">{e.player_name ?? "Jogador não informado"}{e.jersey_number != null ? ` #${e.jersey_number}` : ""} <span className="muted">· {e.team_short}{e.team_id === homeId ? " (casa)" : ""}</span>
+            {e.assist_player_name && <span className="muted small"> · assist. {e.assist_player_name}{e.assist_jersey_number != null ? ` #${e.assist_jersey_number}` : ""}</span>}</span>
           <span className="row nowrap" style={{ gap: 8 }}><span className="muted small">{EVENT_LABEL[e.event_type]}</span>
             {onRemove && <button className="btn ghost sm" onClick={() => onRemove(e)} aria-label="Remover lance">✕</button>}</span>
         </div>
@@ -282,25 +286,38 @@ export function BracketPage() {
 export function ScorersPage() {
   const { current } = useTournament();
   const tid = current?.id;
-  const st = useLoad(() => (tid ? loadScorers(tid) : Promise.resolve([])), [tid]);
+  const [tab, setTab] = useState<"goals" | "assists">("goals");
+  const st = useLoad(async () => {
+    if (!tid) return { goals: [] as VScorer[], assists: [] as any[] };
+    const [goals, assists] = await Promise.all([
+      loadScorers(tid),
+      q<any[]>(supabase.from("v_top_assists").select("*").eq("tournament_id", tid).order("rank").order("player_name").limit(100)),
+    ]);
+    return { goals, assists };
+  }, [tid]);
   useTournamentRealtime(tid, () => st.reload(true));
   if (!current) return <NoTournament />;
   return (
     <>
-      <PageHead over={`Edição ${current.edition}`} title="Artilharia" />
-      <Async state={st} empty={<Empty title="Nenhum gol ainda" />}>
-        {(rows) => (
-          <div className="table-wrap"><table>
-            <thead><tr><th className="c">#</th><th>Jogador</th><th>Time</th><th className="c">Gols</th><th className="c">Pênaltis</th></tr></thead>
-            <tbody>{rows.map((s) => (
-              <tr key={s.player_id + s.team_id} className={s.rank === 1 ? "leader" : ""}>
-                <td className="c">{s.rank}</td>
-                <td><div className="row nowrap" style={{ gap: 8 }}><TeamLogo url={s.player_photo} name={s.player_name} size={30} /><span className="ellipsis">{s.player_name}{s.jersey_number != null && <span className="muted"> #{s.jersey_number}</span>}</span></div></td>
-                <td><div className="row nowrap" style={{ gap: 8 }}><TeamLogo url={s.team_logo} name={s.team_name} size={22} /><span className="ellipsis">{s.team_name}</span></div></td>
-                <td className="c pts">{s.goals}</td><td className="c muted">{(s as any).penalty_goals}</td>
-              </tr>))}</tbody>
-          </table></div>
-        )}
+      <PageHead over={`Edição ${current.edition}`} title={tab === "goals" ? "Artilharia" : "Assistências"} actions={
+        <div className="tabs"><button className={tab === "goals" ? "active" : ""} onClick={() => setTab("goals")}>Gols</button><button className={tab === "assists" ? "active" : ""} onClick={() => setTab("assists")}>Assistências</button></div>} />
+      <Async state={st}>
+        {(d) => {
+          const rows: any[] = tab === "goals" ? d.goals : d.assists;
+          if (!rows.length) return <Empty title={tab === "goals" ? "Nenhum gol ainda" : "Nenhuma assistência ainda"} />;
+          return (
+            <div className="table-wrap"><table>
+              <thead><tr><th className="c">#</th><th>Jogador</th><th>Time</th><th className="c">{tab === "goals" ? "Gols" : "Assist."}</th>{tab === "goals" && <th className="c">Pênaltis</th>}</tr></thead>
+              <tbody>{rows.map((s) => (
+                <tr key={s.player_id + s.team_id} className={s.rank === 1 ? "leader" : ""}>
+                  <td className="c">{s.rank}</td>
+                  <td><div className="row nowrap" style={{ gap: 8 }}><TeamLogo url={s.player_photo} name={s.player_name} size={30} /><span className="ellipsis">{s.player_name}{s.jersey_number != null && <span className="muted"> #{s.jersey_number}</span>}</span></div></td>
+                  <td><div className="row nowrap" style={{ gap: 8 }}><TeamLogo url={s.team_logo} name={s.team_name} size={22} /><span className="ellipsis">{s.team_name}</span></div></td>
+                  <td className="c pts">{tab === "goals" ? s.goals : s.assists}</td>{tab === "goals" && <td className="c muted">{s.penalty_goals}</td>}
+                </tr>))}</tbody>
+            </table></div>
+          );
+        }}
       </Async>
     </>
   );
@@ -377,13 +394,13 @@ export function RosterTable({ rows, actions }: { rows: VPlayerStats[]; actions?:
   if (!rows.length) return <p className="muted">Elenco ainda não cadastrado.</p>;
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th className="c">Nº</th><th>Jogador</th><th>Posição</th><th className="c">J</th><th className="c">Gols</th><th className="c">CA</th><th className="c">CV</th>{actions && <th />}</tr></thead>
+      <thead><tr><th className="c">Nº</th><th>Jogador</th><th>Posição</th><th className="c">J</th><th className="c">Gols</th><th className="c">Assist.</th><th className="c">CA</th><th className="c">CV</th>{actions && <th />}</tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={r.roster_id}>
           <td className="c gold" style={{ fontFamily: "var(--display)", fontSize: 16 }}>{r.jersey_number ?? "—"}</td>
           <td><div className="row nowrap" style={{ gap: 8 }}><TeamLogo url={r.player_photo} name={r.player_name} size={28} /><span className="ellipsis">{r.player_name}</span>{r.roster_status === "pending" && <span className="badge paused">pendente</span>}</div></td>
           <td className="muted">{r.position ? POSITION_LABEL[r.position] : "—"}</td>
-          <td className="c">{r.matches_played}</td><td className="c">{r.goals}</td><td className="c">{r.yellow_cards}</td><td className="c">{r.red_cards}</td>
+          <td className="c">{r.matches_played}</td><td className="c">{r.goals}</td><td className="c">{r.assists ?? 0}</td><td className="c">{r.yellow_cards}</td><td className="c">{r.red_cards}</td>
           {actions && <td className="r">{actions(r)}</td>}
         </tr>))}</tbody>
     </table></div>
@@ -399,7 +416,7 @@ export function StatsPage() {
     const [t, teams, players] = await Promise.all([
       q<any>(supabase.from("v_tournament_stats").select("*").eq("tournament_id", tid).maybeSingle()),
       q<any[]>(supabase.from("v_team_stats").select("*").eq("tournament_id", tid).order("goals_for", { ascending: false })),
-      q<VPlayerStats[]>(supabase.from("v_player_stats").select("*").eq("tournament_id", tid).or("goals.gt.0,yellow_cards.gt.0,red_cards.gt.0").order("goals", { ascending: false }).limit(30)),
+      q<VPlayerStats[]>(supabase.from("v_player_stats").select("*").eq("tournament_id", tid).or("goals.gt.0,assists.gt.0,yellow_cards.gt.0,red_cards.gt.0").order("goals", { ascending: false }).limit(30)),
     ]);
     return { t, teams, players };
   }, [tid]);
@@ -510,7 +527,7 @@ export function HistoryPage() {
   );
 }
 
-/* PUBLISHED DRAW ------------------------------------------------------- */
+/* PUBLISHED DRAW (live) ----------------------------------------------- */
 export function DrawPublicPage() {
   const { current } = useTournament();
   const tid = current?.id;
@@ -522,16 +539,33 @@ export function DrawPublicPage() {
     ]);
     return { draw, teams };
   }, [tid]);
+  // A draw that is published while this page is open is revealed live.
+  const [seenId, setSeenId] = useState<string | null | undefined>(undefined);
+  const [liveId, setLiveId] = useState<string | null>(null);
+  useEffect(() => {
+    if (st.loading || !st.data) return;
+    const id = st.data.draw?.id ?? null;
+    if (seenId === undefined) { setSeenId(id); return; }
+    if (id && id !== seenId) { setLiveId(id); setSeenId(id); }
+  }, [st.data, st.loading, seenId]);
+  useTournamentRealtime(tid, () => st.reload(true));
   if (!current) return <NoTournament />;
   return (
     <>
       <PageHead over={`Edição ${current.edition}`} title="Sorteio oficial" />
       <Async state={st}>{(d) => d?.draw ? (
         <div className="stack">
-          <p className="muted">Realizado em {fmtDateTime(d.draw.performed_at)}. O resultado é gravado no servidor e não pode ser alterado.</p>
-          <DrawReveal drawData={d.draw.draw_data} teams={d.teams} autoplay={false} />
+          {liveId === d.draw.id ? <div className="notice"><span className="badge live">Ao vivo</span> O sorteio acabou de ser realizado.</div>
+            : <p className="muted">Realizado em {fmtDateTime(d.draw.performed_at)}. O resultado é gravado no servidor e não pode ser alterado.</p>}
+          <DrawReveal key={d.draw.id} drawData={d.draw.draw_data} teams={d.teams} autoplay={liveId === d.draw.id} />
         </div>
-      ) : <Empty title="Sorteio ainda não publicado" />}</Async>
+      ) : (
+        <div className="card state">
+          <span className="badge live">Aguardando</span>
+          <h3>O sorteio ainda não foi realizado</h3>
+          <p>Deixe esta página aberta: quando a organização sortear, os grupos aparecem aqui na hora, bolinha por bolinha.</p>
+        </div>
+      )}</Async>
     </>
   );
 }
