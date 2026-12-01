@@ -1,0 +1,164 @@
+import { FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
+import { supabase } from "../../lib/supabase";
+import { q, useLoad, useTournamentRealtime } from "../../lib/hooks";
+import { friendlyError } from "../../lib/rpc";
+import { uploadFile } from "../../lib/upload";
+import { useAuth } from "../../lib/auth";
+import type { Announcement, VMatch, VPlayerStats } from "../../lib/types";
+import { POSITION_LABEL } from "../../lib/format";
+import { Async, Empty, MatchCard, StatCard, TeamLogo, useToast } from "../../components/ui";
+import { PageHead } from "../../components/layouts";
+import { AnnouncementCard, MatchesPage, RosterTable } from "../public";
+import { TeamParticipants } from "../admin/Teams";
+
+/** The team the logged-in captain/player belongs to in the most recent edition. */
+export function useMyTeam() {
+  const { ctx } = useAuth();
+  const cap = ctx?.captain_of?.[0];
+  const part = ctx?.participations?.[0];
+  const teamId = cap?.team_id ?? part?.team_id ?? null;
+  const tournamentId = cap?.tournament_id ?? part?.tournament_id ?? null;
+  const isCaptain = !!ctx?.captain_of?.some((c) => c.team_id === teamId);
+  return { teamId, tournamentId, isCaptain, participation: ctx?.participations?.find((p) => p.team_id === teamId) ?? part ?? null };
+}
+
+function NoTeam() {
+  return <Empty title="Você ainda não está em um time" message="Quando a organização ou o capitão vincular sua conta a um elenco, seu time aparece aqui." action={<Link className="btn secondary" to="/">Ver portal</Link>} />;
+}
+
+export function TeamDashboard() {
+  const { ctx } = useAuth();
+  const { teamId, tournamentId, isCaptain, participation } = useMyTeam();
+  const st = useLoad(async () => {
+    if (!teamId) return null;
+    const [team, stats, matches, me, ann] = await Promise.all([
+      q<any>(supabase.from("teams").select("*, tournaments(name, edition)").eq("id", teamId).single()),
+      q<any>(supabase.from("v_team_stats").select("*").eq("team_id", teamId).maybeSingle()),
+      q<VMatch[]>(supabase.from("v_matches").select("*").or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`).order("scheduled_at", { nullsFirst: false })),
+      ctx?.player ? q<VPlayerStats | null>(supabase.from("v_player_stats").select("*").eq("player_id", ctx.player.id).eq("team_id", teamId).maybeSingle()) : Promise.resolve(null),
+      q<Announcement[]>(supabase.from("v_my_announcements").select("*").or(`tournament_id.eq.${tournamentId},tournament_id.is.null`).order("pinned", { ascending: false }).order("published_at", { ascending: false }).limit(6)),
+    ]);
+    return { team, stats, matches, me, ann };
+  }, [teamId]);
+  useTournamentRealtime(tournamentId, () => st.reload(true));
+  if (!teamId) return <NoTeam />;
+  return (
+    <Async state={st}>{(d) => {
+      if (!d) return null;
+      const next = d.matches.find((m) => ["scheduled", "live", "paused", "postponed"].includes(m.status) && (m.home_team_id === teamId || m.away_team_id === teamId));
+      const last = [...d.matches].filter((m) => m.status === "completed").pop();
+      return (
+        <div className="stack lg">
+          <div className="hero">
+            {ctx?.player?.photo_url ? <img src={ctx.player.photo_url} alt="" style={{ width: 96, height: 96, borderRadius: "50%", objectFit: "cover", border: "2px solid var(--gold)" }} />
+              : <TeamLogo url={d.team.logo_url} name={d.team.name} size={96} ring />}
+            <div className="stack" style={{ gap: 6 }}>
+              <span className="over">{d.team.tournaments?.name}</span>
+              <h1>{ctx?.profile.full_name}</h1>
+              <div className="row" style={{ gap: 8 }}>
+                <TeamLogo url={d.team.logo_url} name={d.team.name} size={26} /><b>{d.team.name}</b>
+                {participation?.jersey_number != null && <span className="badge gold">Camisa {participation.jersey_number}</span>}
+                {isCaptain && <span className="badge gold">Capitão</span>}
+                {participation?.position && <span className="badge">{POSITION_LABEL[participation.position]}</span>}
+              </div>
+            </div>
+          </div>
+          <div className="grid g4">
+            <StatCard label="Jogos do time" value={d.stats?.played ?? 0} />
+            <StatCard label="Vitórias" value={d.stats?.wins ?? 0} />
+            <StatCard label="Pontos" value={d.stats?.points ?? 0} />
+            <StatCard label="Gols do time" value={d.stats?.goals_for ?? 0} />
+            {d.me && <><StatCard label="Meus gols" value={d.me.goals} hl /><StatCard label="Meus jogos" value={d.me.matches_played} /><StatCard label="Amarelos" value={d.me.yellow_cards} /><StatCard label="Vermelhos" value={d.me.red_cards} /></>}
+          </div>
+          <div className="main-side">
+            <div className="stack lg">
+              <div className="section"><div className="card-head"><h2>Próximo jogo</h2><Link to="/area/jogos">Todos</Link></div>{next ? <MatchCard m={next} to={`/jogo/${next.id}`} /> : <p className="muted">Nenhum jogo agendado.</p>}</div>
+              <div className="section"><h2>Último resultado</h2>{last ? <MatchCard m={last} to={`/jogo/${last.id}`} /> : <p className="muted">Ainda sem resultados.</p>}</div>
+            </div>
+            <div className="section"><h2>Avisos</h2>{d.ann.length ? d.ann.map((a) => <AnnouncementCard key={a.id} a={a} />) : <p className="muted">Nenhum aviso.</p>}</div>
+          </div>
+        </div>
+      );
+    }}</Async>
+  );
+}
+
+export function MyRoster() {
+  const { teamId } = useMyTeam();
+  const st = useLoad(async () => teamId ? q<VPlayerStats[]>(supabase.from("v_player_stats").select("*").eq("team_id", teamId).order("jersey_number", { nullsFirst: false })) : [], [teamId]);
+  if (!teamId) return <NoTeam />;
+  return <><PageHead over="Meu time" title="Elenco" /><Async state={st}>{(rows) => <RosterTable rows={rows} />}</Async></>;
+}
+
+export function MyParticipants() {
+  const { teamId, isCaptain } = useMyTeam();
+  if (!teamId) return <NoTeam />;
+  if (!isCaptain) return <Empty title="Área do capitão" message="Somente o capitão gerencia os participantes do time." />;
+  return <><PageHead over="Capitão" title="Participantes e acessos" /><TeamParticipants teamId={teamId} /></>;
+}
+
+export function MyMatches() {
+  const { teamId } = useMyTeam();
+  if (!teamId) return <NoTeam />;
+  return <MatchesPage teamId={teamId} />;
+}
+
+export function MyAnnouncements() {
+  const { tournamentId } = useMyTeam();
+  const st = useLoad(() => q<Announcement[]>(supabase.from("v_my_announcements").select("*").order("pinned", { ascending: false }).order("published_at", { ascending: false }).limit(50)), [tournamentId]);
+  useTournamentRealtime(tournamentId, () => st.reload(true));
+  return <><PageHead over="Comunicados" title="Avisos" /><Async state={st} empty={<Empty title="Nenhum aviso" />}>{(rows) => <div className="stack">{rows.map((a) => <AnnouncementCard key={a.id} a={a} />)}</div>}</Async></>;
+}
+
+export function MyProfile() {
+  const { ctx, refresh } = useAuth();
+  const toast = useToast();
+  const [name, setName] = useState(ctx?.profile.full_name ?? "");
+  const [phone, setPhone] = useState(ctx?.profile.phone ?? "");
+  const [busy, setBusy] = useState(false);
+  const hist = useLoad(async () => ctx?.player ? q<any>(supabase.from("v_player_history").select("*").eq("player_id", ctx.player.id).maybeSingle()) : null, [ctx?.player?.id]);
+  if (!ctx) return null;
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    const r = await supabase.from("profiles").update({ full_name: name.trim(), phone: phone || null }).eq("id", ctx.profile.id);
+    if (ctx.player) await supabase.from("player_private").update({ phone: phone || null }).eq("player_id", ctx.player.id);
+    setBusy(false);
+    if (r.error) return toast(friendlyError(r.error.message), "error");
+    toast("Perfil atualizado."); refresh();
+  };
+  const photo = async (f?: File) => {
+    if (!f || !ctx.player) return;
+    const up = await uploadFile("player-photos", ctx.player.id, "photo", f);
+    if (!up.ok) return toast(up.error, "error");
+    const r = await supabase.from("players").update({ photo_url: up.url }).eq("id", ctx.player.id);
+    if (r.error) return toast(friendlyError(r.error.message), "error");
+    toast("Foto atualizada."); refresh();
+  };
+  return (
+    <>
+      <PageHead over="Conta" title="Meu perfil" />
+      <div className="main-side">
+        <form className="card stack lg" onSubmit={save}>
+          <div className="row">
+            {ctx.player?.photo_url ? <img src={ctx.player.photo_url} alt="Sua foto" style={{ width: 88, height: 88, borderRadius: "50%", objectFit: "cover" }} /> : <TeamLogo name={ctx.profile.full_name} size={88} />}
+            {ctx.player && <div className="field"><span className="label">Foto (até 3 MB)</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => photo(e.target.files?.[0])} /></div>}
+          </div>
+          <div className="field"><label htmlFor="pn">Nome</label><input id="pn" className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="field"><label htmlFor="pe">E-mail</label><input id="pe" className="input" value={ctx.profile.email} disabled /></div>
+          <div className="field"><label htmlFor="pp">Telefone</label><input id="pp" className="input" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <button className="btn" disabled={busy}>Salvar</button>
+          <p className="hint">O nome exibido no elenco é alterado pela organização ou pelo capitão.</p>
+        </form>
+        <div className="card stack">
+          <h2>Minha história</h2>
+          <Async state={hist}>{(h) => h ? <div className="grid g2">
+            <StatCard label="Edições" value={h.editions} /><StatCard label="Jogos" value={h.matches} /><StatCard label="Gols" value={h.goals} hl /><StatCard label="Títulos" value={h.titles} />
+            <p className="muted" style={{ gridColumn: "1 / -1" }}>Times: {(h.teams ?? []).join(", ")}</p></div> : <p className="muted">Seu histórico aparece aqui após a primeira participação.</p>}</Async>
+          <h3 style={{ marginTop: 12 }}>Participações</h3>
+          {ctx.participations.length ? ctx.participations.map((p) => <div key={p.roster_id} className="row"><TeamLogo url={p.team_logo_url} name={p.team_name} size={26} /><span>{p.team_name} · Edição {p.edition}{p.jersey_number != null ? ` · #${p.jersey_number}` : ""}</span></div>) : <p className="muted">Nenhuma.</p>}
+        </div>
+      </div>
+    </>
+  );
+}

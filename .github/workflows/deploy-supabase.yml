@@ -1,0 +1,33 @@
+# Applies database migrations and deploys the Edge Function to Supabase.
+# Run manually: Actions → "Deploy Supabase backend" → Run workflow.
+# Required repository secrets (Settings → Secrets and variables → Actions → Secrets):
+#   SUPABASE_ACCESS_TOKEN  personal access token (supabase.com/dashboard/account/tokens)
+#   SUPABASE_DB_PASSWORD   database password of the project
+# Required repository variables:
+#   SUPABASE_PROJECT_REF   e.g. abcdefghijklmnopqrst
+#   SITE_URL               URL of the published app, e.g. https://<user>.github.io/<repo>/
+name: Deploy Supabase backend
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Apply migrations
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+      - name: Configure Edge Function secrets
+        run: supabase secrets set --project-ref "$PROJECT_REF" SITE_URL="${{ vars.SITE_URL }}" ALLOWED_ORIGIN="$(echo '${{ vars.SITE_URL }}' | sed -E 's#(https?://[^/]+).*#\1#')"
+      - name: Deploy Edge Function
+        run: supabase functions deploy send-invitation --project-ref "$PROJECT_REF"

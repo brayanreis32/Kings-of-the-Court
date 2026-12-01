@@ -1,0 +1,31 @@
+# Supabase CLI configuration (local development: `supabase start`).
+project_id = "kings-of-the-court"
+
+[api]
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 15
+
+[realtime]
+enabled = true
+
+[storage]
+file_size_limit = "10MiB"
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/activate", "http://localhost:3000/reset-password"]
+# Participants only get accounts through invitations.
+enable_signup = false
+jwt_expiry = 3600
+
+[auth.email]
+enable_signup = true          # required for invite e-mails; public sign-up stays off above
+enable_confirmations = true
+double_confirm_changes = true
+
+[functions.send-invitation]
+verify_jwt = true
