@@ -7,50 +7,39 @@ Tudo roda em dois lugares:
 
 ## 1. Criar o projeto no Supabase
 
-1. supabase.com/dashboard → **New project** → nome `kings-of-the-court`, região **South America (São Paulo)**. Guarde a senha do banco.
+1. supabase.com/dashboard → **New project** → nome `kings-of-the-court`, região **South America (São Paulo)**. Anote a senha do banco.
 2. Anote o **Project ref**: o código depois de `/project/` na URL do painel.
-3. Em **Project Settings → API**, anote a **Project URL** e a chave **anon public**.
+3. Crie um token em **supabase.com/dashboard/account/tokens** (Generate new token) e copie.
 
-## 2. Configurar o GitHub (uma vez)
+## 2. Cadastrar no GitHub (uma vez)
 
-Em **Settings → Secrets and variables → Actions** do repositório:
+Repositório → **Settings → Secrets and variables → Actions**:
 
-| Tipo | Nome | Valor |
+| Aba | Nome | Valor |
 |---|---|---|
-| Secret | `SUPABASE_ACCESS_TOKEN` | token pessoal: supabase.com/dashboard/account/tokens |
-| Secret | `SUPABASE_DB_PASSWORD` | senha do banco do passo 1 |
-| Variable | `SUPABASE_PROJECT_REF` | o Project ref |
-| Variable | `SITE_URL` | `https://<seu-usuario>.github.io/<nome-do-repositorio>/` |
-| Variable | `VITE_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
-| Variable | `VITE_SUPABASE_ANON_KEY` | a chave anon public (é pública por natureza; os dados são protegidos pelo RLS) |
+| Secrets | `SUPABASE_ACCESS_TOKEN` | o token do passo 1.3 |
+| Secrets | `SUPABASE_DB_PASSWORD` | a senha do banco |
+| Variables | `SUPABASE_PROJECT_REF` | o Project ref |
+| Variables | `ADMIN_EMAIL` | e-mail do primeiro administrador |
 
-Em **Settings → Pages**, escolha **Source: GitHub Actions**.
+E em **Settings → Pages → Source**: **GitHub Actions**.
 
-> GitHub Pages em repositório **privado** exige GitHub Pro/Team. No plano gratuito, o repositório precisa ser **público**. O código não contém senhas nem chaves secretas.
+> GitHub Pages em repositório **privado** exige GitHub Pro. No plano gratuito, deixe o repositório **público** (Settings → General → Danger Zone → Change visibility). O código não contém senhas: elas ficam nos *Secrets*.
 
-## 3. Implantar o backend
+## 3. Rodar
 
-**Actions → Deploy Supabase backend → Run workflow.** Aplica as migrações (tabelas, segurança, regras, Storage, Realtime) e publica a função `send-invitation`.
+**Actions → Deploy Supabase backend → Run workflow.** Em um clique ele:
+1. cria as tabelas, a segurança, as regras do campeonato, o Storage e o Realtime;
+2. publica a função de convites;
+3. configura o login (só por convite, redirecionando para o site);
+4. convida o `ADMIN_EMAIL` e o torna administrador;
+5. publica o site no GitHub Pages: `https://<usuario>.github.io/<repositorio>/`.
 
-## 4. Publicar as telas
+O administrador recebe o e-mail "Seu acesso ao Kings of the Court", cria a senha e entra. Depois disso, cada alteração em `web/` na `main` republica o site sozinha.
 
-O workflow **Deploy web app (GitHub Pages)** roda sozinho a cada alteração em `web/` na branch `main` (ou manualmente em Actions). O endereço fica em `SITE_URL`.
+## 4. E-mails em volume (recomendado antes da Edição 1)
 
-## 5. Login e e-mails (painel do Supabase → Authentication)
-
-- **Sign In / Providers → Email**: ligado. **Allow new users to sign up**: **desligado**. Contas só por convite.
-- **URL Configuration**: *Site URL* = o `SITE_URL`; em *Redirect URLs* adicione o mesmo endereço.
-- **Emails → SMTP** (recomendado para o campeonato real): o SMTP padrão do Supabase envia poucos e-mails por hora. Para dezenas de convites, configure um SMTP próprio.
-- **Email Templates → Invite user**: assunto "Seu acesso ao Kings of the Court"; o link do template já leva para o app, onde o jogador cria a senha.
-
-## 6. Primeiro administrador
-
-1. Authentication → Users → **Invite user** com o e-mail do administrador.
-2. SQL Editor:
-   ```sql
-   update public.profiles set role = 'admin' where email = 'email-do-admin@exemplo.com';
-   ```
-3. O administrador abre o e-mail, cria a senha e entra. Novos organizadores são convidados pelo próprio app (Usuários → Convidar organizador).
+O e-mail padrão do Supabase envia poucas mensagens por hora. Para convidar todos os jogadores, configure um SMTP próprio em **Authentication → Emails → SMTP Settings**.
 
 ## Desenvolvimento local
 
