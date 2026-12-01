@@ -1,6 +1,6 @@
 # Referência de RPCs
 
-Chamadas via `supabase.rpc(nome, params)` (no FlutterFlow: `kotRpc(nome, params)`). Todas exigem usuário autenticado e validam permissão no servidor. Erros retornam mensagem clara (`kotRpc` traduz para português).
+Chamadas via `supabase.rpc(nome, params)` (no web app: `rpc(nome, params)` em `web/src/lib/rpc.ts`, que traduz os erros para português). Todas exigem usuário autenticado e validam permissão no servidor.
 
 ## Sessão e acesso
 

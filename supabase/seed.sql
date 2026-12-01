@@ -1,6 +1,6 @@
 -- Development seed (applied by `supabase db reset` locally). Not for production.
 insert into public.app_settings (key, value, is_public) values
-  ('branding', '{"name": "KINGS OF THE COURT", "slogan": "THE BATTLE FOR THE CROWN", "logo_path": "flutterflow/assets/kotc-logo.png",
+  ('branding', '{"name": "KINGS OF THE COURT", "slogan": "THE BATTLE FOR THE CROWN",
                  "colors": {"black": "#0B0B0D", "black2": "#12151A", "navy": "#14243A", "blue": "#1E3A5F",
                             "gold": "#C9A227", "gold_light": "#E5C76B", "silver": "#A8A8A8", "white": "#FFFFFF", "gray": "#6B7280"}}', true),
   ('active_tournament_slug', '"kotc-edition-1"', true)

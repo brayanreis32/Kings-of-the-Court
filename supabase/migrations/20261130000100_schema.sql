@@ -2,7 +2,7 @@
 -- KINGS OF THE COURT — 0100 CORE SCHEMA
 -- Tables, constraints, foreign keys and indexes.
 -- Text + CHECK constraints are used instead of enums so new values can be
--- added later with a simple constraint change (and FlutterFlow reads them
+-- added later with a simple constraint change (and the web app reads them
 -- as plain strings).
 -- =====================================================================
 

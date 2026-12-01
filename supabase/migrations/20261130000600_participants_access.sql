@@ -179,7 +179,8 @@ begin
         perform public.update_roster_entry(v_roster, (v_req.payload ->> 'jersey_number')::int,
                                            v_req.payload ->> 'position', v_req.payload ->> 'status');
         perform private.begin_trusted('player data updated by request');
-        update public.players set full_name = coalesce(nullif(v_req.payload ->> 'full_name', ''), full_name)
+        update public.players set full_name = coalesce(nullif(v_req.payload ->> 'full_name', ''), full_name),
+                                  photo_url = coalesce(nullif(v_req.payload ->> 'photo_url', ''), photo_url)
          where id = v_req.player_id;
         perform private.end_trusted();
     end case;

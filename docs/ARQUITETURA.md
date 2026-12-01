@@ -1,9 +1,9 @@
 # Arquitetura — Kings of the Court
 
 ```
-┌───────────────────────── FlutterFlow (Web app responsivo / PWA) ─────────────────────────┐
+┌──────────────── Web app React (GitHub Pages · responsivo · instalável como PWA) ──────────┐
 │  Portal público  │  Área do jogador  │  Área do capitão  │  Painel admin / operador        │
-│  lê tabelas e views (RLS)  ·  escreve dados críticos só via RPC (kotRpc)  ·  Realtime      │
+│  lê tabelas e views (RLS)  ·  escreve dados críticos só via RPC (rpc.ts)  ·  Realtime     │
 └───────────────┬───────────────────────────────┬───────────────────────────┬──────────────┘
                 │ PostgREST (REST/RPC)          │ Realtime (postgres_changes)│ Storage
 ┌───────────────▼───────────────────────────────▼───────────────────────────▼──────────────┐
