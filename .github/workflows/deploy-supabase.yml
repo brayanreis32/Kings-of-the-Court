@@ -45,10 +45,10 @@ jobs:
           version: latest
 
       - name: Link project
-        run: supabase link --project-ref "$REF" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$REF"
 
       - name: Apply database migrations
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --linked --include-all --yes
 
       - name: Edge Function secrets
         run: |
