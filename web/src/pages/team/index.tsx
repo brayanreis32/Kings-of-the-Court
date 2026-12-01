@@ -11,6 +11,7 @@ import { Async, Empty, MatchCard, StatCard, TeamLogo, useToast } from "../../com
 import { PageHead } from "../../components/layouts";
 import { AnnouncementCard, MatchesPage, RosterTable } from "../public";
 import { TeamParticipants } from "../admin/Teams";
+import { PaymentStep } from "../public/Registration";
 
 /** The team the logged-in captain/player belongs to in the most recent edition. */
 export function useMyTeam() {
@@ -64,6 +65,13 @@ export function TeamDashboard() {
               </div>
             </div>
           </div>
+          {isCaptain && (d.team.status === "pending" || d.team.status === "registered") && (
+            <div className="section">
+              <h2>{d.team.status === "pending" ? "Inscrição aguardando pagamento" : "Pagamento da inscrição"}</h2>
+              {d.team.status === "pending" && <div className="notice">Seu time só entra no sorteio depois que a organização confirmar o pagamento mínimo.</div>}
+              <PaymentStep teamId={teamId} compact />
+            </div>
+          )}
           <div className="grid g4">
             <StatCard label="Jogos do time" value={d.stats?.played ?? 0} />
             <StatCard label="Vitórias" value={d.stats?.wins ?? 0} />

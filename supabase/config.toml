@@ -28,3 +28,6 @@ double_confirm_changes = true
 
 [functions.send-invitation]
 verify_jwt = true
+
+[functions.register-team]
+verify_jwt = false

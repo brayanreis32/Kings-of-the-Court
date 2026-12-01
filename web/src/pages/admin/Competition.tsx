@@ -325,8 +325,8 @@ export function LiveMatch() {
           </div>
 
           {eventFor && <EventModal m={m} team={eventFor.team} teamName={teamName(eventFor.team)} defaultType={eventFor.type} players={players.filter((p) => p.team_id === eventFor.team)}
-            onClose={() => setEventFor(null)} onSave={async (type, player, minute, desc) => {
-              const ok = await call("add_match_event", { p_match_id: m.id, p_team_id: eventFor.team, p_event_type: type, p_player_id: player || null, p_minute: minute === "" ? null : Number(minute), p_description: desc || null }, `${EVENT_LABEL[type]} registrado.`);
+            onClose={() => setEventFor(null)} onSave={async (type, player, minute, desc, assist) => {
+              const ok = await call("add_match_event", { p_match_id: m.id, p_team_id: eventFor.team, p_event_type: type, p_player_id: player || null, p_minute: minute === "" ? null : Number(minute), p_description: desc || null, p_assist_player_id: assist || null }, `${EVENT_LABEL[type]} registrado.`);
               if (ok) setEventFor(null);
             }} />}
           {finalizing && <FinalizeModal m={m} onClose={() => setFinalizing(false)} onDone={() => { setFinalizing(false); st.reload(true); }} />}
@@ -342,19 +342,24 @@ export function LiveMatch() {
   );
 }
 
-function EventModal({ m, teamName, defaultType, players, onClose, onSave }: { m: VMatch; team: string; teamName: string; defaultType: string; players: VPlayerStats[]; onClose: () => void; onSave: (type: string, player: string, minute: string, desc: string) => void }) {
+function EventModal({ m, teamName, defaultType, players, onClose, onSave }: { m: VMatch; team: string; teamName: string; defaultType: string; players: VPlayerStats[]; onClose: () => void; onSave: (type: string, player: string, minute: string, desc: string, assist: string) => void }) {
   const [type, setType] = useState(defaultType);
   const [player, setPlayer] = useState("");
+  const [assist, setAssist] = useState("");
+  const isGoal = type === "goal" || type === "penalty_goal";
   const [minute, setMinute] = useState(m.status === "live" && m.scheduled_at ? "" : "");
   const [desc, setDesc] = useState("");
   return (
     <Modal title={`${teamName}`} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); onSave(type, player, minute, desc); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); onSave(type, player, minute, desc, isGoal ? assist : ""); }}>
         <div className="row">{Object.entries(EVENT_LABEL).map(([k, v]) => <button type="button" key={k} className={`btn sm ${type === k ? "" : "secondary"}`} onClick={() => setType(k)}>{v}</button>)}</div>
         {type === "own_goal" && <p className="hint">Gol contra: escolha o jogador deste time que marcou contra. O gol conta para o adversário.</p>}
         <div className="field"><label htmlFor="ep">Jogador</label>
           <select id="ep" className="input" value={player} onChange={(e) => setPlayer(e.target.value)}><option value="">Não informado</option>
             {players.map((p) => <option key={p.player_id} value={p.player_id}>{p.jersey_number != null ? `#${p.jersey_number} ` : ""}{p.player_name}</option>)}</select></div>
+        {isGoal && <div className="field"><label htmlFor="ea">Assistência (opcional)</label>
+          <select id="ea" className="input" value={assist} onChange={(e) => setAssist(e.target.value)}><option value="">Sem assistência</option>
+            {players.filter((p) => p.player_id !== player).map((p) => <option key={p.player_id} value={p.player_id}>{p.jersey_number != null ? `#${p.jersey_number} ` : ""}{p.player_name}</option>)}</select></div>}
         <div className="form-grid">
           <div className="field"><label htmlFor="em">Minuto</label><input id="em" className="input" type="number" min={0} max={200} inputMode="numeric" value={minute} onChange={(e) => setMinute(e.target.value)} /></div>
           <div className="field"><label htmlFor="ed">Observação</label><input id="ed" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>

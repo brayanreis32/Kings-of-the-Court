@@ -1,6 +1,6 @@
 -- Test helpers (local test cluster only)
 create schema if not exists tests;
-grant usage on schema tests to anon, authenticated;
+grant usage on schema tests to anon, authenticated, service_role;
 
 create or replace function tests.assert(p_cond boolean, p_msg text) returns void language plpgsql as $$
 begin
@@ -48,7 +48,7 @@ begin
   end if;
 end $$;
 
-grant execute on all functions in schema tests to anon, authenticated;
+grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 -- Users (auth.users inserts fire the profile trigger)
 insert into auth.users (email, raw_user_meta_data, last_sign_in_at) values

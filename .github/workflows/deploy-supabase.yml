@@ -55,8 +55,10 @@ jobs:
           ORIGIN=$(echo "$SITE_URL" | sed -E 's#(https?://[^/]+).*#\1#')
           supabase secrets set --yes --project-ref "$REF" SITE_URL="$SITE_URL" ALLOWED_ORIGIN="$ORIGIN"
 
-      - name: Deploy Edge Function
-        run: supabase functions deploy send-invitation --yes --project-ref "$REF" --use-api
+      - name: Deploy Edge Functions
+        run: |
+          supabase functions deploy send-invitation --yes --project-ref "$REF" --use-api
+          supabase functions deploy register-team --no-verify-jwt --yes --project-ref "$REF" --use-api
 
       - name: Login settings (invitation only, redirect to the site)
         run: |

@@ -85,7 +85,9 @@ const EDITION1: any = {
   settings: {
     timezone: "America/New_York", courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "20:00",
     match_duration_minutes: 15, halves: 2, half_time_minutes: 3, break_between_matches_minutes: 10, min_rest_minutes: 10,
-    prize_amount: 5000,
+    prize_amount: 5000, max_players_per_team: 12, min_players_per_team: 5,
+    registration: { open: true, min_deposit_percent: 25,
+      instructions: "Envie o comprovante de pagamento no ato da inscrição. É obrigatório pagar pelo menos 25% do valor da inscrição para garantir a vaga." },
     groups: { count: 4, qualifiers_per_group: 2, double_round: false },
     knockout: { draw_resolution: "penalties", third_place_match: false,
       pairings: [{ code: "QF1", home: "1A", away: "2B" }, { code: "QF2", home: "1B", away: "2A" }, { code: "QF3", home: "1C", away: "2D" }, { code: "QF4", home: "1D", away: "2C" }],
@@ -254,6 +256,17 @@ export function TournamentEditor() {
         </div>
         <div className="field"><label htmlFor="desc">Descrição</label><textarea id="desc" className="input" value={t.description ?? ""} onChange={(e) => set("description", e.target.value)} /></div>
         <label className="check"><input type="checkbox" checked={t.is_published} onChange={(e) => set("is_published", e.target.checked)} />Publicado no portal (visível sem login)</label>
+        <div className="stack">
+          <span className="label">Inscrição online dos times</span>
+          {bool("registration.open", "Inscrições abertas (o link de inscrição aceita novos times)")}
+          <div className="form-grid">
+            <div className="field"><label htmlFor="zl">Zelle (telefone ou e-mail)</label><input id="zl" className="input" value={S.registration?.zelle ?? ""} onChange={(e) => setS("registration.zelle", e.target.value)} /></div>
+            <div className="field"><label htmlFor="zn">Nome no Zelle</label><input id="zn" className="input" value={S.registration?.zelle_name ?? ""} onChange={(e) => setS("registration.zelle_name", e.target.value)} /></div>
+            {num("registration.min_deposit_percent", "Sinal mínimo (% da inscrição)")}
+          </div>
+          <div className="field"><label htmlFor="ri">Instruções de pagamento (opcional)</label><textarea id="ri" className="input" style={{ minHeight: 70 }} value={S.registration?.instructions ?? ""} onChange={(e) => setS("registration.instructions", e.target.value)} /></div>
+          {!isNew && <span className="hint">Link para enviar aos times: {`${window.location.origin}${window.location.pathname}#/inscricao/${t.slug}`}</span>}
+        </div>
         {!isNew ? <div className="form-grid">
           <div className="field"><span className="label">Logo da edição</span><div className="row"><TeamLogo url={t.logo_url} name={t.name} size={64} />
             <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => upload("tournament-logos", "logo", "logo_url", e.target.files?.[0])} />
@@ -374,7 +387,7 @@ function Awards({ tournamentId }: { tournamentId: string }) {
           <div><span className="label">Vice</span><p>{champ?.runner_up_name ?? "—"}</p></div>
           <div><span className="label">Artilheiro</span><p>{champ?.top_scorer_name ? `${champ.top_scorer_name} (${champ.top_scorer_goals})` : "—"}</p></div>
         </div>
-        {[["best_player", "Melhor jogador", champ?.best_player_name], ["best_goalkeeper", "Melhor goleiro", champ?.best_goalkeeper_name]].map(([type, label, cur]) => (
+        {[["best_player", "Melhor jogador", champ?.best_player_name], ["best_goalkeeper", "Melhor goleiro", champ?.best_goalkeeper_name], ["top_assists", "Líder de assistências", ""]].map(([type, label, cur]) => (
           <div key={type} className="row" style={{ alignItems: "flex-end" }}>
             <div className="field grow"><label htmlFor={type}>{label}{cur ? ` (atual: ${cur})` : ""}</label>
               <select id={type} className="input" value={sel[type] ?? ""} onChange={(e) => setSel({ ...sel, [type]: e.target.value })}>
