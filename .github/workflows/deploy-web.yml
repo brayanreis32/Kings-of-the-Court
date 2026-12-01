@@ -36,7 +36,7 @@ jobs:
       - name: Resolve Supabase settings
         env:
           TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF || 'pvyftlibbiphuciqwsxv' }}
           URL_VAR: ${{ vars.VITE_SUPABASE_URL }}
           KEY_VAR: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: |
