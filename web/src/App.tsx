@@ -31,7 +31,7 @@ function TeamArea() {
     "Meu time", ["/area", "Início"], ["/area/perfil", "Meu perfil"], ["/area/elenco", "Meu elenco"],
     ...(isCaptain ? [["/area/participantes", "Participantes"] as [string, string]] : []),
     ["/area/jogos", "Meus jogos"], ["/area/avisos", "Avisos"],
-    "Campeonato", ["/classificacao", "Classificação"], ["/chaveamento", "Chaveamento"], ["/artilharia", "Artilharia"], ["/estatisticas", "Estatísticas"], ["/regulamento", "Regulamento"],
+    "Campeonato", ["/sorteio", "Sorteio"], ["/classificacao", "Classificação"], ["/chaveamento", "Chaveamento"], ["/artilharia", "Artilharia"], ["/estatisticas", "Estatísticas"], ["/regulamento", "Regulamento"],
   ];
   return <AppLayout items={items} title={isCaptain ? "Área do capitão" : "Área do jogador"} />;
 }

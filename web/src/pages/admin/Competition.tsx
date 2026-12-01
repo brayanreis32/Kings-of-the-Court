@@ -44,14 +44,21 @@ export function DrawAdmin() {
         const active = d.draws.find((x) => x.status !== "cancelled");
         const size = 2 ** Math.ceil(Math.log2(Math.max(chosen.size, 2)));
         const nByes = size - chosen.size;
-        const run = async () => {
+        const run = async (live: boolean) => {
           setBusy(true);
           const opts: any = {};
           if (current.format === "knockout" && byes.size) opts.bye_team_ids = [...byes].filter((x) => chosen.has(x));
           if (current.format.startsWith("groups")) { if (groups) opts.group_count = Number(groups); if (byes.size) opts.seeded_team_ids = [...byes]; }
-          const r = await rpc("perform_draw", { p_tournament_id: current.id, p_team_ids: [...chosen], p_options: opts });
+          const r = await rpc<{ id: string }>("perform_draw", { p_tournament_id: current.id, p_team_ids: [...chosen], p_options: opts });
+          if (!r.ok) { setBusy(false); return toast(r.error, "error"); }
+          if (live) {
+            const c = await rpc("confirm_draw", { p_draw_id: r.data.id });
+            const p = c.ok ? await rpc("publish_draw", { p_draw_id: r.data.id }) : c;
+            setBusy(false);
+            if (!p.ok) { st.reload(true); return toast(p.error, "error"); }
+            toast("Sorteio realizado e publicado ao vivo. Jogos criados."); return st.reload(true);
+          }
           setBusy(false);
-          if (!r.ok) return toast(r.error, "error");
           toast("Sorteio realizado. Confira e confirme."); st.reload(true);
         };
         const act = async (fn: string, msg: string) => { setBusy(true); const r = await rpc(fn, { p_draw_id: active.id }); setBusy(false); if (!r.ok) return toast(r.error, "error"); toast(msg); st.reload(true); };
@@ -76,7 +83,7 @@ export function DrawAdmin() {
               <div className="card stack lg">
                 <h2>Novo sorteio</h2>
                 {eligible.length < 2 ? <p className="muted">Cadastre pelo menos 2 times inscritos ou confirmados.</p> : <>
-                  <p className="muted">Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
+                  <p className="muted">Entram só os times inscritos/confirmados (com o sinal aprovado). Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
                   <div className="table-wrap"><table>
                     <thead><tr><th>Participa</th><th>Time</th>{current.format !== "league" && <th>{current.format === "knockout" ? "Entrada direta" : "Cabeça de chave"}</th>}</tr></thead>
                     <tbody>{eligible.map((t) => (
@@ -88,7 +95,11 @@ export function DrawAdmin() {
                   </table></div>
                   {current.format === "knockout" && <p className="muted">{chosen.size} times → chave de {size}: {nByes > 0 ? `${nByes} entram direto na 2ª fase e ${chosen.size - nByes} disputam a preliminar (${(chosen.size - nByes) / 2} jogos).` : "todos jogam a primeira fase."} {byes.size > 0 && `Marcados para entrada direta: ${byes.size}${byes.size > nByes ? " (mais que o número de vagas; os excedentes viram cabeças de chave)" : ""}.`}</p>}
                   {current.format.startsWith("groups") && <div className="field" style={{ maxWidth: 220 }}><label htmlFor="gc">Número de grupos</label><input id="gc" className="input" type="number" min={1} placeholder={String(current.settings?.groups?.count ?? 2)} value={groups} onChange={(e) => setGroups(e.target.value)} /></div>}
-                  <div><button className="btn lg" disabled={busy || chosen.size < 2} onClick={run}>{busy ? "Sorteando…" : "Executar sorteio"}</button></div>
+                  <div className="row">
+                    <button className="btn lg" disabled={busy || chosen.size < 2} onClick={() => run(true)}>{busy ? "Sorteando…" : "Sortear ao vivo (já publica para todos)"}</button>
+                    <button className="btn secondary lg" disabled={busy || chosen.size < 2} onClick={() => run(false)}>Sortear para conferir antes</button>
+                  </div>
+                  <p className="hint">"Ao vivo" sorteia, confirma e publica de uma vez: quem estiver com a página Sorteio aberta (capitães, jogadores, público) vê a animação na hora. Link: {`${window.location.origin}${window.location.pathname}#/sorteio`}</p>
                 </>}
               </div>
             )}

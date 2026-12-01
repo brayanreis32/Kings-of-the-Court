@@ -527,7 +527,7 @@ export function HistoryPage() {
   );
 }
 
-/* PUBLISHED DRAW ------------------------------------------------------- */
+/* PUBLISHED DRAW (live) ----------------------------------------------- */
 export function DrawPublicPage() {
   const { current } = useTournament();
   const tid = current?.id;
@@ -539,16 +539,33 @@ export function DrawPublicPage() {
     ]);
     return { draw, teams };
   }, [tid]);
+  // A draw that is published while this page is open is revealed live.
+  const [seenId, setSeenId] = useState<string | null | undefined>(undefined);
+  const [liveId, setLiveId] = useState<string | null>(null);
+  useEffect(() => {
+    if (st.loading || !st.data) return;
+    const id = st.data.draw?.id ?? null;
+    if (seenId === undefined) { setSeenId(id); return; }
+    if (id && id !== seenId) { setLiveId(id); setSeenId(id); }
+  }, [st.data, st.loading, seenId]);
+  useTournamentRealtime(tid, () => st.reload(true));
   if (!current) return <NoTournament />;
   return (
     <>
       <PageHead over={`Edição ${current.edition}`} title="Sorteio oficial" />
       <Async state={st}>{(d) => d?.draw ? (
         <div className="stack">
-          <p className="muted">Realizado em {fmtDateTime(d.draw.performed_at)}. O resultado é gravado no servidor e não pode ser alterado.</p>
-          <DrawReveal drawData={d.draw.draw_data} teams={d.teams} autoplay={false} />
+          {liveId === d.draw.id ? <div className="notice"><span className="badge live">Ao vivo</span> O sorteio acabou de ser realizado.</div>
+            : <p className="muted">Realizado em {fmtDateTime(d.draw.performed_at)}. O resultado é gravado no servidor e não pode ser alterado.</p>}
+          <DrawReveal key={d.draw.id} drawData={d.draw.draw_data} teams={d.teams} autoplay={liveId === d.draw.id} />
         </div>
-      ) : <Empty title="Sorteio ainda não publicado" />}</Async>
+      ) : (
+        <div className="card state">
+          <span className="badge live">Aguardando</span>
+          <h3>O sorteio ainda não foi realizado</h3>
+          <p>Deixe esta página aberta: quando a organização sortear, os grupos aparecem aqui na hora, bolinha por bolinha.</p>
+        </div>
+      )}</Async>
     </>
   );
 }
