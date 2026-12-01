@@ -2,6 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { supabase } from "./supabase";
 import { useAuth } from "./auth";
 import type { Tournament } from "./types";
+import { setTimeZone } from "./format";
 
 interface TState { list: Tournament[]; current: Tournament | null; setCurrentId: (id: string) => void; reload: () => Promise<void>; loading: boolean; }
 const Ctx = createContext<TState>({ list: [], current: null, setCurrentId: () => {}, reload: async () => {}, loading: true });
@@ -31,6 +32,7 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       ?? list[0];
   }, [list, currentId]);
 
+  setTimeZone(current?.settings?.timezone);
   const setCurrentId = (id: string) => { setCurrent(id); try { localStorage.setItem(KEY, id); } catch { /* ignore */ } };
   return <Ctx.Provider value={{ list, current, setCurrentId, reload, loading }}>{children}</Ctx.Provider>;
 }

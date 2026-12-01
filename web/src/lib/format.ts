@@ -1,4 +1,18 @@
-export const TZ = "America/Sao_Paulo";
+/** Time zone used to display and enter times: the current tournament's settings.timezone. */
+let TZ = "America/New_York";
+export function setTimeZone(tz?: string | null) { if (tz) TZ = tz; }
+export function getTimeZone() { return TZ; }
+export const TIMEZONES: [string, string][] = [
+  ["America/New_York", "Leste dos EUA (Nova York, Miami, Boston)"],
+  ["America/Chicago", "Centro dos EUA (Chicago, Dallas, Houston)"],
+  ["America/Denver", "Montanhas dos EUA (Denver, Salt Lake City)"],
+  ["America/Phoenix", "Arizona (Phoenix)"],
+  ["America/Los_Angeles", "Pacífico dos EUA (Los Angeles, San Francisco, Seattle)"],
+  ["America/Anchorage", "Alasca"],
+  ["Pacific/Honolulu", "Havaí"],
+  ["America/Toronto", "Canadá — Leste (Toronto)"],
+  ["America/Sao_Paulo", "Brasil — Brasília"],
+];
 
 export function fmtDateTime(iso?: string | null): string {
   if (!iso) return "A definir";
@@ -21,7 +35,13 @@ export function relative(iso?: string | null): string {
   if (diff < 86400) return `há ${Math.floor(diff / 3600)} h`;
   return fmtDate(iso);
 }
-/** datetime-local input value (in São Paulo time) <-> ISO */
+/** Offset (ms) of the time zone at a given instant: local wall time − UTC. */
+function tzOffset(utcMs: number, tz: string): number {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(utcMs)).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - utcMs;
+}
+/** datetime-local input value (wall time in the tournament time zone) <-> ISO. DST-aware. */
 export function toLocalInput(iso?: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -29,8 +49,13 @@ export function toLocalInput(iso?: string | null): string {
   return p.replace(" ", "T");
 }
 export function fromLocalInput(v: string): string {
-  // São Paulo has no DST since 2019: fixed -03:00
-  return new Date(`${v}:00-03:00`).toISOString();
+  const [date, time] = v.split("T");
+  const [y, mo, d] = date.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  let utc = wall - tzOffset(wall, TZ);
+  utc = wall - tzOffset(utc, TZ);          // second pass handles DST boundaries
+  return new Date(utc).toISOString();
 }
 
 export const STATUS_LABEL: Record<string, string> = {

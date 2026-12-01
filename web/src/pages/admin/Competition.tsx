@@ -180,7 +180,7 @@ function ScheduleModal({ tournament, onClose, onDone }: { tournament: any; onClo
   return (
     <Modal title="Gerar calendário" onClose={onClose} wide>
       <form className="stack lg" onSubmit={submit}>
-        <div className="field"><label htmlFor="st">Início (horário de Brasília)</label><input id="st" className="input" type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} /></div>
+        <div className="field"><label htmlFor="st">Início (horário local da quadra)</label><input id="st" className="input" type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} /></div>
         <div className="form-grid">
           {n("match_duration_minutes", "Tempo de jogo (min)")}{n("half_time_minutes", "Intervalo (min)")}{n("break_between_matches_minutes", "Entre jogos (min)")}
           {n("min_rest_minutes", "Descanso mínimo (min)")}{n("courts", "Quadras")}{n("daily_start_time", "Início do dia")}{n("daily_end_time", "Fim do dia")}

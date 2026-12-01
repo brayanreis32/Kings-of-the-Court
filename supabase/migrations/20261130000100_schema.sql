@@ -75,7 +75,7 @@ create table public.tournaments (
       "court_names": ["Quadra 1"],
       "daily_start_time": "09:00",
       "daily_end_time": "22:00",
-      "timezone": "America/Sao_Paulo",
+      "timezone": "America/New_York",
       "points": {"win": 3, "draw": 1, "loss": 0},
       "tiebreakers": ["points", "wins", "goal_difference", "goals_for", "head_to_head", "fair_play", "draw_lot"],
       "fair_play": {"yellow": 1, "red": 3},
