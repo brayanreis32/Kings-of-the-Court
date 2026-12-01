@@ -1,7 +1,7 @@
 # Builds the web app (web/) and publishes it to GitHub Pages.
-# Required repository variables (Settings → Secrets and variables → Actions → Variables):
-#   VITE_SUPABASE_URL       https://<project-ref>.supabase.co
-#   VITE_SUPABASE_ANON_KEY  the project's anon (public) key — safe to expose; RLS protects the data
+# Needs: secret SUPABASE_ACCESS_TOKEN + variable SUPABASE_PROJECT_REF (the public anon key is fetched automatically).
+# Alternatively set variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY directly.
+# Settings → Pages → Source must be "GitHub Actions".
 name: Deploy web app (GitHub Pages)
 
 on:
@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths: ["web/**", ".github/workflows/deploy-web.yml"]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -32,16 +33,25 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - name: Check configuration
-        run: |
-          if [ -z "${{ vars.VITE_SUPABASE_URL }}" ] || [ -z "${{ vars.VITE_SUPABASE_ANON_KEY }}" ]; then
-            echo "::error::Set the repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY"; exit 1
-          fi
-      - run: npm run build
+      - name: Resolve Supabase settings
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          URL_VAR: ${{ vars.VITE_SUPABASE_URL }}
+          KEY_VAR: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          URL="$URL_VAR"; KEY="$KEY_VAR"
+          if [ -z "$URL" ] && [ -n "$REF" ]; then URL="https://$REF.supabase.co"; fi
+          if [ -z "$KEY" ] && [ -n "$REF" ] && [ -n "$TOKEN" ]; then
+            KEY=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys" | jq -r '.[] | select(.name=="anon") | .api_key')
+          fi
+          if [ -z "$URL" ] || [ -z "$KEY" ] || [ "$KEY" = "null" ]; then
+            echo "::error::Configure SUPABASE_PROJECT_REF (variable) and SUPABASE_ACCESS_TOKEN (secret)"; exit 1
+          fi
+          echo "VITE_SUPABASE_URL=$URL" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=$KEY" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
