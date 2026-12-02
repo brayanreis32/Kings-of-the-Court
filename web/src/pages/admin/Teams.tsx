@@ -156,7 +156,7 @@ export function TeamParticipants({ teamId }: { teamId: string }) {
   const st = useLoad(async () => {
     const [rows, team, reqs] = await Promise.all([
       rpc<Participant[]>("get_team_participants", { p_team_id: teamId }),
-      q<Team & { tournaments: { settings: any } }>(supabase.from("teams").select("*, tournaments(settings)").eq("id", teamId).single()),
+      q<Team & { tournaments: { settings: any } }>(supabase.from("teams").select("*, tournaments!teams_tournament_id_fkey(settings)").eq("id", teamId).single()),
       q<any[]>(supabase.from("roster_change_requests").select("*").eq("team_id", teamId).order("created_at", { ascending: false }).limit(20)),
     ]);
     if (!rows.ok) throw new Error(rows.error);

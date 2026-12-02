@@ -34,7 +34,7 @@ export function TeamDashboard() {
   const st = useLoad(async () => {
     if (!teamId) return null;
     const [team, stats, matches, me, ann, draw] = await Promise.all([
-      q<any>(supabase.from("teams").select("*, tournaments(name, edition)").eq("id", teamId).single()),
+      q<any>(supabase.from("teams").select("*, tournaments!teams_tournament_id_fkey(name, edition)").eq("id", teamId).single()),
       q<any>(supabase.from("v_team_stats").select("*").eq("team_id", teamId).maybeSingle()),
       q<VMatch[]>(supabase.from("v_matches").select("*").or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`).order("scheduled_at", { nullsFirst: false })),
       ctx?.player ? q<VPlayerStats | null>(supabase.from("v_player_stats").select("*").eq("player_id", ctx.player.id).eq("team_id", teamId).maybeSingle()) : Promise.resolve(null),
