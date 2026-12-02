@@ -62,7 +62,7 @@ export const RULES_TEMPLATE = `# Regulamento — Kings of the Court
 - Um jogador só pode defender um time na edição.
 - Alterações de elenco só com aprovação da organização e até a data limite divulgada.
 - Todo jogador deve apresentar documento com foto quando solicitado. Jogador irregular: o time perde o jogo por W.O.
-- Idade mínima: 16 anos, com autorização de um responsável para menores de 18.
+- Não há idade mínima. Cada time é responsável pelos seus jogadores, inclusive pela autorização dos pais ou responsáveis no caso de menores de idade.
 
 ## 4. Uniforme e calçados
 - Camisas da mesma cor e numeradas, iguais ao número cadastrado. Cores parecidas: o time indicado pela organização usa colete.
