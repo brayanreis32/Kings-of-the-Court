@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   const { data: info, error: infoErr } = await admin.rpc("get_registration_info", { p_slug: slug });
   if (infoErr || !info) return json({ error: "Campeonato não encontrado" }, 404);
   if (!info.open) return json({ error: "As inscrições deste campeonato estão fechadas" }, 409);
-  if (info.teams_registered >= info.max_teams) return json({ error: "Todas as vagas já foram preenchidas" }, 409);
+  if (info.spots_available === false) return json({ error: "Todas as vagas já foram preenchidas" }, 409);
 
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email,

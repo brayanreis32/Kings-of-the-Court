@@ -17,6 +17,14 @@ export const loadStandings = (tid: string) => q<VStanding[]>(supabase.from("v_st
 export const loadScorers = (tid: string, limit = 100) => q<VScorer[]>(supabase.from("v_top_scorers").select("*").eq("tournament_id", tid)
   .order("rank").order("player_name").limit(limit));
 
+/** Teams stay secret until the draw is published (or the tournament is live). RLS enforces it; this only adapts the screens. */
+export async function loadTeamsRevealed(t: { id: string; status: string }): Promise<boolean> {
+  if (["live", "completed", "archived"].includes(t.status)) return true;
+  const { count } = await supabase.from("draws").select("id", { count: "exact", head: true }).eq("tournament_id", t.id).eq("status", "published");
+  return (count ?? 0) > 0;
+}
+const Secret = () => <Empty title="Times revelados no sorteio" message="Os times participantes aparecem aqui quando o sorteio dos grupos for realizado ao vivo." />;
+
 function NoTournament() {
   const { loading } = useTournament();
   if (loading) return <Loading />;
@@ -35,14 +43,15 @@ export function Home() {
   const tid = current?.id;
   const data = useLoad(async () => {
     if (!tid) return null;
+    const revealed = await loadTeamsRevealed(current!);
     const [matches, standings, scorers, ann, stats, teams] = await Promise.all([
       loadMatches(tid), loadStandings(tid), loadScorers(tid, 5),
       q<Announcement[]>(supabase.from("announcements").select("*").eq("tournament_id", tid).eq("published", true).order("pinned", { ascending: false }).order("published_at", { ascending: false }).limit(4)),
       q<any>(supabase.from("v_tournament_stats").select("*").eq("tournament_id", tid).maybeSingle()),
       q<Team[]>(supabase.from("teams").select("*").eq("tournament_id", tid).neq("status", "withdrawn").order("name")),
     ]);
-    return { matches, standings, scorers, ann, stats, teams };
-  }, [tid]);
+    return { matches, standings, scorers, ann, stats, teams, revealed };
+  }, [tid, current?.status]);
   useTournamentRealtime(tid, () => data.reload(true));
   if (!current) return <NoTournament />;
   const d = data.data;
@@ -67,7 +76,7 @@ export function Home() {
             {current.start_date && <span className="badge">{fmtDate(current.start_date)}{current.end_date && current.end_date !== current.start_date ? ` a ${fmtDate(current.end_date)}` : ""}</span>}
           </div>
         </div>
-        {d?.stats && (
+        {d?.stats && d.revealed && (
           <div className="facts num">
             <div><b>{d.stats.teams}</b><span className="muted">times</span></div>
             <div><b>{d.stats.completed_matches}/{d.stats.total_matches}</b><span className="muted">jogos</span></div>
@@ -109,10 +118,10 @@ export function Home() {
               <ScorerList rows={d.scorers} />
             </div>
             {d.ann.length > 0 && <div className="section"><div className="card-head"><h2>Avisos</h2></div>{d.ann.map((a) => <AnnouncementCard key={a.id} a={a} />)}</div>}
-            <div className="section">
+            {d.revealed && <div className="section">
               <div className="card-head"><h2>Times</h2><Link to="/times">Todos</Link></div>
               <div className="row" style={{ gap: 10 }}>{d.teams.map((t) => <Link key={t.id} to={`/time/${t.id}`} title={t.name}><TeamLogo url={t.logo_url} name={t.name} size={44} /></Link>)}</div>
-            </div>
+            </div>}
           </div>
         </div>
       )}
@@ -327,12 +336,16 @@ export function ScorersPage() {
 export function TeamsPage() {
   const { current } = useTournament();
   const tid = current?.id;
-  const st = useLoad(() => (tid ? q<Team[]>(supabase.from("teams").select("*").eq("tournament_id", tid).neq("status", "withdrawn").order("name")) : Promise.resolve([])), [tid]);
+  const st = useLoad(async () => {
+    if (!current) return [] as Team[];
+    if (!(await loadTeamsRevealed(current))) return null;
+    return q<Team[]>(supabase.from("teams").select("*").eq("tournament_id", current.id).neq("status", "withdrawn").order("name"));
+  }, [tid, current?.status]);
   if (!current) return <NoTournament />;
   return (
     <>
       <PageHead over={`Edição ${current.edition}`} title="Times" />
-      <Async state={st} empty={<Empty title="Nenhum time inscrito" />}>
+      <Async state={st} empty={st.data === null ? <Secret /> : <Empty title="Nenhum time inscrito" />}>
         {(teams) => <div className="grid g4">{teams.map((t) => (
           <Link key={t.id} to={`/time/${t.id}`} className="card stack" style={{ alignItems: "center", textAlign: "center", color: "inherit" }}>
             <TeamLogo url={t.logo_url} name={t.name} size={72} ring />
@@ -431,7 +444,7 @@ export function StatsPage() {
             <StatCard label="Jogos" value={d.t.total_matches} /><StatCard label="Finalizados" value={d.t.completed_matches} />
             <StatCard label="Pendentes" value={d.t.pending_matches} /><StatCard label="Gols" value={d.t.total_goals} hl />
             <StatCard label="Média de gols" value={String(d.t.avg_goals).replace(".", ",")} /><StatCard label="Cartões amarelos" value={d.t.yellow_cards} />
-            <StatCard label="Cartões vermelhos" value={d.t.red_cards} /><StatCard label="Jogadores" value={d.t.players} />
+            <StatCard label="Cartões vermelhos" value={d.t.red_cards} />{d.t.total_matches > 0 && <StatCard label="Jogadores" value={d.t.players} />}
           </div>}
           <div className="section"><h2>Times</h2>
             <div className="table-wrap"><table>

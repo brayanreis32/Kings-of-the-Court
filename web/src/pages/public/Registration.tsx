@@ -11,7 +11,7 @@ interface RegInfo {
   tournament_id: string; name: string; edition: number; slug: string; venue: string | null; start_date: string | null;
   logo_url: string | null; modality: string | null; registration_fee: number | null; prize_amount: number | null; open: boolean;
   zelle: string | null; zelle_name: string | null; min_deposit_percent: number; instructions: string | null;
-  max_players: number; min_players: number; max_teams: number; teams_registered: number;
+  max_players: number; min_players: number; spots_available: boolean;
 }
 type PlayerRow = { name: string; jersey: string; email: string };
 
@@ -50,7 +50,7 @@ export function RegistrationPage() {
   if (info === undefined) return <Shell><Loading /></Shell>;
   if (info === null) return <Shell><Empty title="Link de inscrição inválido" message="Confira o link com a organização." /></Shell>;
   if (step === 1 && !info.open) return <Shell info={info}><Empty title="Inscrições fechadas" message="As inscrições deste campeonato não estão abertas no momento." action={<Link className="btn secondary" to="/">Ver o portal</Link>} /></Shell>;
-  if (step === 1 && info.teams_registered >= info.max_teams) return <Shell info={info}><Empty title="Vagas esgotadas" message={`Todas as ${info.max_teams} vagas já foram preenchidas.`} /></Shell>;
+  if (step === 1 && !info.spots_available) return <Shell info={info}><Empty title="Vagas esgotadas" message="Todas as vagas deste campeonato já foram preenchidas." /></Shell>;
 
   return (
     <Shell info={info}>
@@ -58,7 +58,6 @@ export function RegistrationPage() {
         {["Time e elenco", "Pagamento", "Pronto"].map((l, i) => (
           <span key={l} className={`badge ${step === i + 1 ? "gold" : step > i + 1 ? "ok" : ""}`}>{i + 1}. {l}</span>
         ))}
-        <span className="muted small" style={{ marginLeft: "auto" }}>{info.max_teams - info.teams_registered} vaga(s) restante(s)</span>
       </div>
       {step === 1 && <TeamStep info={info} onDone={(id) => { setTeamId(id); setStep(2); }} />}
       {step === 2 && teamId && <PaymentStep info={info} teamId={teamId} onDone={() => setStep(3)} />}
