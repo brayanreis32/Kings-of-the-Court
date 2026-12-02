@@ -36,6 +36,9 @@ Deno.serve(async (req) => {
   if (!EMAIL.test(email)) return json({ error: "Informe um e-mail válido" }, 400);
   if (password.length < 8) return json({ error: "A senha precisa ter pelo menos 8 caracteres" }, 400);
   if (captainName.length < 2) return json({ error: "Informe o nome do capitão" }, 400);
+  if (body.accept_terms !== true || body.accept_liability !== true) {
+    return json({ error: "É preciso aceitar o regulamento, os critérios de desempate, o código de conduta e o termo de responsabilidade" }, 400);
+  }
 
   const admin = adminClient();
 
@@ -60,8 +63,13 @@ Deno.serve(async (req) => {
     }, exists ? 409 : 500);
   }
 
+  const ip = (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0].trim();
   const payload = {
     slug,
+    accept_terms: true,
+    accept_liability: true,
+    ip,
+    user_agent: (req.headers.get("user-agent") ?? "").slice(0, 400),
     team_name: String(body.team_name ?? "").trim(),
     short_name: String(body.short_name ?? "").trim(),
     captain_name: captainName,

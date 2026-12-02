@@ -6,6 +6,7 @@ import { uploadFile } from "../../lib/upload";
 import { useAuth } from "../../lib/auth";
 import { fmtDate, usd } from "../../lib/format";
 import { Empty, Loading, TeamLogo, useToast } from "../../components/ui";
+import { Terms, TermsView } from "../../components/Terms";
 
 interface RegInfo {
   tournament_id: string; name: string; edition: number; slug: string; venue: string | null; start_date: string | null;
@@ -75,6 +76,10 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
   const [players, setPlayers] = useState<PlayerRow[]>(Array.from({ length: Math.min(Math.max(info.min_players - 1, 4), info.max_players) }, () => ({ name: "", jersey: "", email: "" })));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [terms, setTerms] = useState<Terms | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptLiability, setAcceptLiability] = useState(false);
+  useEffect(() => { rpc<Terms>("get_terms", { p_slug: info.slug }).then((r) => r.ok && setTerms(r.data)); }, [info.slug]);
   const filled = players.filter((p) => p.name.trim().length >= 2);
   const total = filled.length + (f.plays ? 1 : 0);
   // Who wears each number (captain first), to point at the exact rows that clash.
@@ -95,6 +100,7 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
     e.preventDefault(); setErr(null);
     if (f.pw.length < 8) return setErr("A senha precisa ter pelo menos 8 caracteres.");
     if (f.pw !== f.pw2) return setErr("As senhas não conferem.");
+    if (!acceptTerms || !acceptLiability) return setErr("Leia e marque as duas caixas de aceite no fim do formulário.");
     if (captainTwice >= 0) return setErr(`Você já entra no elenco como capitão. Apague a linha ${captainTwice + 1} (${players[captainTwice].name}).`);
     if (dupMsg) return setErr(`${dupMsg} Cada jogador precisa de um número diferente.`);
     if (total > info.max_players) return setErr(`O elenco pode ter no máximo ${info.max_players} jogadores.`);
@@ -102,7 +108,7 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("register-team", {
       body: { slug: info.slug, team_name: f.team, short_name: f.short, captain_name: f.captain, email: f.email, phone: f.phone,
-        password: f.pw, captain_plays: f.plays, captain_jersey: f.capJersey || null,
+        password: f.pw, accept_terms: acceptTerms, accept_liability: acceptLiability, captain_plays: f.plays, captain_jersey: f.capJersey || null,
         players: filled.map((p) => ({ name: p.name, jersey: p.jersey || null, email: p.email })) },
     });
     if (error) {
@@ -180,8 +186,20 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
         {dupMsg && <div className="notice bad">{dupMsg} Troque um dos números.</div>}
       </div>
 
+      <div className="card stack lg">
+        <h2>4. Regulamento e termos</h2>
+        <p className="muted">Leia com atenção. O seu aceite fica registrado com data, hora e uma cópia deste texto.</p>
+        <div style={{ maxHeight: 460, overflowY: "auto", border: "1px solid var(--line)", borderRadius: 10, padding: 20, background: "var(--input)" }}>
+          {terms ? <TermsView t={terms} /> : <Loading lines={2} />}
+        </div>
+        <label className="check" style={{ alignItems: "flex-start" }}><input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} style={{ marginTop: 3 }} />
+          <span>Li e aceito o regulamento, os <b>critérios de desempate</b>, a regra de <b>W.O.</b> e o <b>código de conduta (tolerância zero)</b>, em nome do meu time.</span></label>
+        <label className="check" style={{ alignItems: "flex-start" }}><input type="checkbox" checked={acceptLiability} onChange={(e) => setAcceptLiability(e.target.checked)} style={{ marginTop: 3 }} />
+          <span>Aceito o <b>termo de responsabilidade e uso de imagem</b> e as regras de <b>pagamento</b>, e confirmo que vou informar todos os jogadores do meu elenco.</span></label>
+      </div>
+
       {err && <div className="notice bad">{err}</div>}
-      <button className="btn lg" disabled={busy}>{busy ? "Enviando…" : "Inscrever time e ir para o pagamento"}</button>
+      <button className="btn lg" disabled={busy || !acceptTerms || !acceptLiability}>{busy ? "Enviando…" : "Inscrever time e ir para o pagamento"}</button>
       <p className="hint">Já se inscreveu? <Link to="/entrar">Entre com seu e-mail e senha</Link> para ver o seu time e enviar comprovantes.</p>
     </form>
   );

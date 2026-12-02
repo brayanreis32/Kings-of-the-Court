@@ -25,17 +25,17 @@ set role service_role;
 do $$
 declare v_res jsonb;
 begin
-  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "team_name": "Lions"}')$q$, tests.uid('cap.lions@kotc.test')),
+  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "accept_terms": true, "accept_liability": true, "team_name": "Lions"}')$q$, tests.uid('cap.lions@kotc.test')),
                              'registration closed', 'fechadas');
   update public.tournaments set settings = jsonb_set(settings, '{registration,open}', 'true') where slug = 'kotc-reg-test';
 
-  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "team_name": "Lions", "captain_name": "Cap", "players": [{"name": "Aa", "jersey": 9}, {"name": "Bb", "jersey": 9}]}')$q$,
+  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "accept_terms": true, "accept_liability": true, "team_name": "Lions", "captain_name": "Cap", "players": [{"name": "Aa", "jersey": 9}, {"name": "Bb", "jersey": 9}]}')$q$,
                              tests.uid('cap.lions@kotc.test')), 'duplicate jersey', 'repetido');
-  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "team_name": "Lions", "captain_name": "Cap", "players": [{"name":"P1"},{"name":"P2"},{"name":"P3"},{"name":"P4"},{"name":"P5"},{"name":"P6"}]}')$q$,
+  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "accept_terms": true, "accept_liability": true, "team_name": "Lions", "captain_name": "Cap", "players": [{"name":"P1"},{"name":"P2"},{"name":"P3"},{"name":"P4"},{"name":"P5"},{"name":"P6"}]}')$q$,
                              tests.uid('cap.lions@kotc.test')), 'roster limit', 'limite');
 
   v_res := public.register_team_service(tests.uid('cap.lions@kotc.test'), jsonb_build_object(
-    'slug', 'kotc-reg-test', 'team_name', 'Framingham Lions', 'short_name', 'fl!', 'captain_name', 'Cap Lions', 'phone', '508-000-0000',
+    'slug', 'kotc-reg-test', 'accept_terms', true, 'accept_liability', true, 'ip', '203.0.113.7', 'user_agent', 'Test Browser', 'team_name', 'Framingham Lions', 'short_name', 'fl!', 'captain_name', 'Cap Lions', 'phone', '508-000-0000',
     'email', 'cap.lions@kotc.test', 'captain_plays', true, 'captain_jersey', 10,
     'players', jsonb_build_array(jsonb_build_object('name', 'Player Nine', 'jersey', 9), jsonb_build_object('name', 'Player Seven', 'jersey', 7, 'email', 'p7@kotc.test'))));
   perform tests.assert((select status from public.teams where id = (v_res ->> 'team_id')::uuid) = 'pending', 'team pending after registration');
@@ -43,9 +43,15 @@ begin
   perform tests.assert((select count(*) from public.team_rosters where team_id = (v_res ->> 'team_id')::uuid) = 3, 'captain + 2 players on roster');
   perform tests.assert((select role from public.profiles where email = 'cap.lions@kotc.test') = 'captain', 'account became captain');
   perform tests.assert((select status from public.tournaments where slug = 'kotc-reg-test') = 'registration', 'tournament moved to registration');
+  perform tests.assert((select count(*) from public.rule_acceptances where team_id = (v_res ->> 'team_id')::uuid) = 1, 'acceptance recorded');
+  perform tests.assert((select ip from public.rule_acceptances where team_id = (v_res ->> 'team_id')::uuid) = '203.0.113.7', 'ip recorded');
+  perform tests.assert((select terms ->> 'walkover' from public.rule_acceptances where team_id = (v_res ->> 'team_id')::uuid) like '%5 minutos%', 'walkover rule in the accepted copy');
+  perform tests.assert((select jsonb_array_length(terms -> 'tiebreakers') from public.rule_acceptances where team_id = (v_res ->> 'team_id')::uuid) = 7, 'tie-breakers in the accepted copy');
+  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "team_name": "No Terms", "captain_name": "Cap X"}')$q$, tests.uid('cap.late@kotc.test')),
+                             'registration without accepting terms', 'aceitar');
 
-  perform public.register_team_service(tests.uid('cap.eagles@kotc.test'), '{"slug": "kotc-reg-test", "team_name": "Eagles", "captain_name": "Cap Eagles"}');
-  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "team_name": "Late", "captain_name": "Late Cap"}')$q$,
+  perform public.register_team_service(tests.uid('cap.eagles@kotc.test'), '{"slug": "kotc-reg-test", "accept_terms": true, "accept_liability": true, "team_name": "Eagles", "captain_name": "Cap Eagles"}');
+  perform tests.expect_error(format($q$select public.register_team_service(%L, '{"slug": "kotc-reg-test", "accept_terms": true, "accept_liability": true, "team_name": "Late", "captain_name": "Late Cap"}')$q$,
                              tests.uid('cap.late@kotc.test')), 'no spots left', 'vagas');
 end $$;
 reset role;
@@ -91,5 +97,25 @@ begin
   perform public.submit_payment(v_team, 700, null, 'zelle');
   perform tests.assert((select status from public.teams where id = v_team) = 'confirmed', 'fully paid: confirmed');
   perform tests.assert(exists (select 1 from public.audit_logs where action = 'team.registered'), 'registration audited');
+end $$;
+reset role;
+
+-- terms: public read, captain re-accepts, evidence is immutable, admin sees it
+select set_config('request.jwt.claims', '', false) \gset ignored_
+set role anon;
+do $$ begin
+  perform tests.assert(public.get_terms('kotc-reg-test') ->> 'conduct' like '%TOLERÂNCIA ZERO%', 'public can read the terms');
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', tests.uid('cap.eagles@kotc.test'), 'role', 'authenticated')::text, false) \gset ignored_
+set role authenticated;
+do $$
+declare v_team uuid := (select id from public.teams where name = 'Eagles');
+begin
+  perform public.accept_terms(v_team, 'Phone');
+  perform tests.assert((select count(*) from public.rule_acceptances where team_id = v_team) = 2, 'captain can accept again');
+  perform tests.expect_error(format('select public.accept_terms(%L)', (select team_id from public.team_captains tc join public.profiles p on p.id = tc.profile_id where p.email = 'cap.lions@kotc.test' limit 1)),
+                             'accept for another team', 'capitão');
+  perform tests.expect_error('update public.rule_acceptances set accepted_name = ''x''', 'editing acceptance', 'permission denied');
 end $$;
 reset role;

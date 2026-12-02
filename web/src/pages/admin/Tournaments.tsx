@@ -8,6 +8,7 @@ import { useTournament } from "../../lib/tournament";
 import type { Tournament, VPlayerStats } from "../../lib/types";
 import { fmtDate, FORMAT_LABEL, slugify, TIMEZONES, TOURNAMENT_STATUS } from "../../lib/format";
 import { Async, ConfirmDialog, Empty, TeamLogo, useToast } from "../../components/ui";
+import { RULES_TEMPLATE } from "../../components/Terms";
 import { PageHead } from "../../components/layouts";
 
 export function TournamentsList() {
@@ -41,7 +42,7 @@ const DEFAULT_SETTINGS = {
   points: { win: 3, draw: 1, loss: 0 },
   tiebreakers: ["points", "wins", "goal_difference", "goals_for", "head_to_head", "fair_play", "draw_lot"],
   fair_play: { yellow: 1, red: 3 }, cards: { yellow_suspension_threshold: 2, red_suspension_matches: 1 },
-  walkover: { score_for: 3, score_against: 0 }, knockout: { draw_resolution: "penalties", third_place_match: false },
+  walkover: { score_for: 3, score_against: 0, tolerance_minutes: 5 }, knockout: { draw_resolution: "penalties", third_place_match: false },
   groups: { count: 2, qualifiers_per_group: 2, double_round: false }, league: { double_round: false },
   max_players_per_team: 12, min_players_per_team: 5, captains_can_add_players: true, captain_additions_require_approval: false,
   strict_goal_events: false, auto_score_from_events: true,
@@ -53,39 +54,12 @@ const STAGES: [string, string][] = [["group", "Fase de grupos"], ["league", "Pon
 const EDITION1: any = {
   name: "Kings of the Court — Edition 1", slug: "kotc-edition-1", edition: 1, format: "groups_knockout", max_teams: 12,
   venue: "10 Roxanna St, Framingham, MA 01702", start_date: "2026-12-20", end_date: "2026-12-20", registration_fee: 1000,
-  rules: { content: `# Regulamento — Kings of the Court · Edição 1
-
-## Formato
-- 12 times em 4 grupos (A, B, C e D) com 3 times cada.
-- Classificam os 2 melhores de cada grupo (8 times).
-- Mata-mata: quartas de final, semifinais e final.
-
-## Confrontos
-- QF1: 1º Grupo A x 2º Grupo B
-- QF2: 1º Grupo B x 2º Grupo A
-- QF3: 1º Grupo C x 2º Grupo D
-- QF4: 1º Grupo D x 2º Grupo C
-- SF1: Vencedor QF1 x Vencedor QF3
-- SF2: Vencedor QF2 x Vencedor QF4
-- Final: Vencedor SF1 x Vencedor SF2
-
-## Duração dos jogos
-- Fase de grupos: 15 min de jogo (7'30" + 7'30") com 3 min de intervalo. Tempo de tabela: 20 min.
-- Quartas de final: 20 min (10' + 10').
-- Semifinais: 20 min (10' + 10').
-- Final: 30 min (15' + 15').
-
-## Intervalo entre jogos
-- Fase de grupos e quartas: 10 minutos.
-- Entre as semifinais: 30 minutos.
-
-## Inscrição e premiação
-- Inscrição: $1,000 por equipe.
-- Premiação: $5,000, troféu e medalhas.` },
+  rules: { content: RULES_TEMPLATE },
   settings: {
     timezone: "America/New_York", courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "20:00",
     match_duration_minutes: 15, halves: 2, half_time_minutes: 3, break_between_matches_minutes: 10, min_rest_minutes: 10,
     prize_amount: 5000, max_players_per_team: 12, min_players_per_team: 5,
+    walkover: { score_for: 3, score_against: 0, tolerance_minutes: 5 },
     registration: { open: true, min_deposit_percent: 25,
       instructions: "Envie o comprovante de pagamento no ato da inscrição. É obrigatório pagar pelo menos 25% do valor da inscrição para garantir a vaga." },
     groups: { count: 4, qualifiers_per_group: 2, double_round: false },
@@ -328,6 +302,7 @@ export function TournamentEditor() {
       {tab === "regras" && <div className="card stack lg">
         <div className="form-grid">
           {num("cards.yellow_suspension_threshold", "Amarelos para suspensão")}{num("cards.red_suspension_matches", "Jogos de suspensão por vermelho")}
+          {num("walkover.tolerance_minutes", "Tolerância para entrar em campo (min)", "Depois disso o time perde por W.O.")}
           {num("walkover.score_for", "Placar do W.O. (vencedor)")}{num("walkover.score_against", "Placar do W.O. (perdedor)")}
           {num("max_players_per_team", "Máximo de jogadores por time")}{num("min_players_per_team", "Mínimo de jogadores por time")}
         </div>
@@ -340,6 +315,8 @@ export function TournamentEditor() {
       </div>}
 
       {tab === "regulamento" && <div className="card stack lg">
+        <div className="notice">Os critérios de desempate, a regra de W.O. e o código de conduta (tolerância zero) entram automaticamente no regulamento e na ficha de inscrição, a partir das configurações. Aqui vai o restante do regulamento.</div>
+        <div><button type="button" className="btn secondary sm" onClick={() => { set("rules", { ...t.rules, content: RULES_TEMPLATE }); toast("Modelo inserido. Revise e clique em Salvar."); }}>Usar o modelo de regulamento do Kings of the Court</button></div>
         <div className="field"><label htmlFor="rules">Regulamento (use # para títulos e - para listas)</label>
           <textarea id="rules" className="input" style={{ minHeight: 360, fontFamily: "ui-monospace, monospace", fontSize: 13 }} value={t.rules?.content ?? ""} onChange={(e) => set("rules", { ...t.rules, content: e.target.value })} /></div>
         {!isNew && <div className="field"><span className="label">PDF do regulamento (opcional)</span>

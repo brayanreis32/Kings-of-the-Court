@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { q, useLoad, useTournamentRealtime } from "../../lib/hooks";
@@ -12,6 +12,8 @@ import { PageHead } from "../../components/layouts";
 import { AnnouncementCard, MatchesPage, RosterTable } from "../public";
 import { TeamParticipants } from "../admin/Teams";
 import { PaymentStep } from "../public/Registration";
+import { Terms, TermsView } from "../../components/Terms";
+import { rpc } from "../../lib/rpc";
 
 /** The team the logged-in captain/player belongs to in the most recent edition. */
 export function useMyTeam() {
@@ -33,15 +35,16 @@ export function TeamDashboard() {
   const { teamId, tournamentId, isCaptain, participation } = useMyTeam();
   const st = useLoad(async () => {
     if (!teamId) return null;
-    const [team, stats, matches, me, ann, draw] = await Promise.all([
+    const [team, stats, matches, me, ann, draw, acc] = await Promise.all([
       q<any>(supabase.from("teams").select("*, tournaments!teams_tournament_id_fkey(name, edition)").eq("id", teamId).single()),
       q<any>(supabase.from("v_team_stats").select("*").eq("team_id", teamId).maybeSingle()),
       q<VMatch[]>(supabase.from("v_matches").select("*").or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`).order("scheduled_at", { nullsFirst: false })),
       ctx?.player ? q<VPlayerStats | null>(supabase.from("v_player_stats").select("*").eq("player_id", ctx.player.id).eq("team_id", teamId).maybeSingle()) : Promise.resolve(null),
       q<Announcement[]>(supabase.from("v_my_announcements").select("*").or(`tournament_id.eq.${tournamentId},tournament_id.is.null`).order("pinned", { ascending: false }).order("published_at", { ascending: false }).limit(6)),
       q<any>(supabase.from("draws").select("id, published_at").eq("tournament_id", tournamentId!).eq("status", "published").limit(1).maybeSingle()),
+      q<any[]>(supabase.from("rule_acceptances").select("id, accepted_at, accepted_name").eq("team_id", teamId).order("accepted_at", { ascending: false }).limit(1)),
     ]);
-    return { team, stats, matches, me, ann, draw };
+    return { team, stats, matches, me, ann, draw, acc };
   }, [teamId]);
   useTournamentRealtime(tournamentId, () => st.reload(true));
   if (!teamId) return <NoTeam />;
@@ -66,6 +69,7 @@ export function TeamDashboard() {
               </div>
             </div>
           </div>
+          {isCaptain && d.acc.length === 0 && <AcceptTerms teamId={teamId} onDone={() => st.reload(true)} />}
           {d.draw ? (
             <Link to="/sorteio" className="notice row between" style={{ color: "inherit" }}><span><b>O sorteio dos grupos foi realizado.</b> {d.team.group_name ? `Seu time está no Grupo ${d.team.group_name}.` : ""}</span><span className="gold">Ver sorteio →</span></Link>
           ) : (
@@ -175,4 +179,37 @@ export function MyProfile() {
       </div>
     </>
   );
+}
+
+function AcceptTerms({ teamId, onDone }: { teamId: string; onDone: () => void }) {
+  const toast = useToast();
+  const { current } = useTournamentForTeam(teamId);
+  const [terms, setTerms] = useState<Terms | null>(null);
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (current) rpc<Terms>("get_terms", { p_slug: current }).then((r) => r.ok && setTerms(r.data)); }, [current]);
+  return (
+    <div className="card hl stack lg">
+      <h2>Aceite do regulamento pendente</h2>
+      <p className="muted">Leia o regulamento, os critérios de desempate e o código de conduta e confirme em nome do seu time. O aceite fica registrado com data e hora.</p>
+      <div style={{ maxHeight: 420, overflowY: "auto", border: "1px solid var(--line)", borderRadius: 10, padding: 20, background: "var(--input)" }}>
+        {terms ? <TermsView t={terms} /> : <p className="muted">Carregando…</p>}
+      </div>
+      <label className="check" style={{ alignItems: "flex-start" }}><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} style={{ marginTop: 3 }} />
+        <span>Li e aceito o regulamento, os critérios de desempate, a regra de W.O., o código de conduta, o termo de responsabilidade e uso de imagem e as regras de pagamento, em nome do meu time.</span></label>
+      <div><button className="btn" disabled={!ok || busy || !terms} onClick={async () => {
+        setBusy(true); const r = await rpc("accept_terms", { p_team_id: teamId, p_user_agent: navigator.userAgent.slice(0, 400) }); setBusy(false);
+        toast(r.ok ? "Aceite registrado. Obrigado!" : r.error, r.ok ? "ok" : "error"); if (r.ok) onDone();
+      }}>{busy ? "Registrando…" : "Aceitar e registrar"}</button></div>
+    </div>
+  );
+}
+
+function useTournamentForTeam(teamId: string) {
+  const [slug, setSlug] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.from("teams").select("tournaments!teams_tournament_id_fkey(slug)").eq("id", teamId).single()
+      .then(({ data }) => setSlug((data as any)?.tournaments?.slug ?? null));
+  }, [teamId]);
+  return { current: slug };
 }
