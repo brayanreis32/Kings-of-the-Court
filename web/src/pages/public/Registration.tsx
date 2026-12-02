@@ -77,8 +77,17 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
   const [err, setErr] = useState<string | null>(null);
   const filled = players.filter((p) => p.name.trim().length >= 2);
   const total = filled.length + (f.plays ? 1 : 0);
-  const jerseys = [...(f.plays && f.capJersey ? [f.capJersey] : []), ...filled.map((p) => p.jersey).filter(Boolean)];
-  const dupJersey = jerseys.find((j, i) => jerseys.indexOf(j) !== i);
+  // Who wears each number (captain first), to point at the exact rows that clash.
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+  const owners = new Map<number, string[]>();
+  const addOwner = (j: string, who: string) => { if (j === "") return; const n = Number(j); owners.set(n, [...(owners.get(n) ?? []), who]); };
+  if (f.plays) addOwner(f.capJersey, "você (capitão)");
+  players.forEach((p, i) => { if (p.name.trim().length >= 2) addOwner(p.jersey, `linha ${i + 1}${p.name.trim() ? ` (${p.name.trim()})` : ""}`); });
+  const dups = [...owners.entries()].filter(([, w]) => w.length > 1);
+  const dupNumbers = new Set(dups.map(([n]) => n));
+  const dupMsg = dups.length ? dups.map(([n, w]) => `O número ${n} está em: ${w.join(" e ")}.`).join(" ") : null;
+  const captainTwice = f.plays && f.captain.trim().length >= 2 ? players.findIndex((p) => norm(p.name) === norm(f.captain)) : -1;
+  const isDup = (j: string) => j !== "" && dupNumbers.has(Number(j));
 
   const setP = (i: number, k: keyof PlayerRow, v: string) => setPlayers(players.map((p, j) => (j === i ? { ...p, [k]: v } : p)));
 
@@ -86,7 +95,8 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
     e.preventDefault(); setErr(null);
     if (f.pw.length < 8) return setErr("A senha precisa ter pelo menos 8 caracteres.");
     if (f.pw !== f.pw2) return setErr("As senhas não conferem.");
-    if (dupJersey) return setErr(`O número ${dupJersey} está repetido.`);
+    if (captainTwice >= 0) return setErr(`Você já entra no elenco como capitão. Apague a linha ${captainTwice + 1} (${players[captainTwice].name}).`);
+    if (dupMsg) return setErr(`${dupMsg} Cada jogador precisa de um número diferente.`);
     if (total > info.max_players) return setErr(`O elenco pode ter no máximo ${info.max_players} jogadores.`);
     if (total < info.min_players) return setErr(`O elenco precisa ter pelo menos ${info.min_players} jogadores.`);
     setBusy(true);
@@ -138,27 +148,36 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
           <div className="field"><label htmlFor="rw">Crie uma senha (mín. 8)</label><input id="rw" className="input" type="password" autoComplete="new-password" required minLength={8} value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} /></div>
           <div className="field"><label htmlFor="rw2">Repita a senha</label><input id="rw2" className="input" type="password" autoComplete="new-password" required value={f.pw2} onChange={(e) => setF({ ...f, pw2: e.target.value })} /></div>
         </div>
-        <div className="row">
-          <label className="check"><input type="checkbox" checked={f.plays} onChange={(e) => setF({ ...f, plays: e.target.checked })} />Eu também jogo</label>
-          {f.plays && <div className="field" style={{ width: 160 }}><label htmlFor="rcj">Meu número</label><input id="rcj" className="input" type="number" min={0} max={99} value={f.capJersey} onChange={(e) => setF({ ...f, capJersey: e.target.value })} /></div>}
-        </div>
+        <label className="check"><input type="checkbox" checked={f.plays} onChange={(e) => setF({ ...f, plays: e.target.checked })} />Eu também jogo (você entra na lista de jogadores abaixo, na primeira linha)</label>
       </div>
 
       <div className="card stack">
         <div className="row between"><h2>3. Jogadores</h2><span className="muted small">{total} de {info.max_players} (mínimo {info.min_players}){f.plays ? ", contando você" : ""}</span></div>
         <div className="table-wrap"><table>
           <thead><tr><th style={{ width: 40 }}>#</th><th>Nome completo</th><th style={{ width: 110 }}>Camisa</th><th>E-mail (opcional)</th><th /></tr></thead>
-          <tbody>{players.map((p, i) => (
+          <tbody>
+            {f.plays && <tr style={{ background: "rgba(201,162,39,.08)" }}>
+              <td className="gold">C</td>
+              <td><span style={{ fontWeight: 600 }}>{f.captain.trim() || "Você"}</span> <span className="badge gold">Capitão</span></td>
+              <td><input className="input" aria-label="Seu número de camisa" type="number" min={0} max={99} value={f.capJersey}
+                style={isDup(f.capJersey) ? { borderColor: "var(--bad)", boxShadow: "0 0 0 1px var(--bad)" } : undefined}
+                onChange={(e) => setF({ ...f, capJersey: e.target.value })} /></td>
+              <td className="muted small">{f.email || "seu e-mail acima"}</td><td />
+            </tr>}
+            {players.map((p, i) => (
             <tr key={i}>
               <td className="muted">{i + 1}</td>
-              <td><input className="input" aria-label={`Nome do jogador ${i + 1}`} value={p.name} onChange={(e) => setP(i, "name", e.target.value)} /></td>
-              <td><input className="input" aria-label={`Camisa do jogador ${i + 1}`} type="number" min={0} max={99} value={p.jersey} onChange={(e) => setP(i, "jersey", e.target.value)} /></td>
+              <td><input className="input" aria-label={`Nome do jogador ${i + 1}`} value={p.name} onChange={(e) => setP(i, "name", e.target.value)}
+                style={i === captainTwice ? { borderColor: "var(--bad)", boxShadow: "0 0 0 1px var(--bad)" } : undefined} /></td>
+              <td><input className="input" aria-label={`Camisa do jogador ${i + 1}`} type="number" min={0} max={99} value={p.jersey} onChange={(e) => setP(i, "jersey", e.target.value)}
+                style={p.name.trim().length >= 2 && isDup(p.jersey) ? { borderColor: "var(--bad)", boxShadow: "0 0 0 1px var(--bad)" } : undefined} /></td>
               <td><input className="input" aria-label={`E-mail do jogador ${i + 1}`} type="email" value={p.email} onChange={(e) => setP(i, "email", e.target.value)} /></td>
               <td><button type="button" className="btn ghost sm" aria-label="Remover linha" onClick={() => setPlayers(players.filter((_, j) => j !== i))}>✕</button></td>
             </tr>))}</tbody>
         </table></div>
         <div><button type="button" className="btn secondary sm" disabled={players.length + (f.plays ? 1 : 0) >= info.max_players} onClick={() => setPlayers([...players, { name: "", jersey: "", email: "" }])}>+ Adicionar jogador</button></div>
-        {dupJersey && <div className="notice bad">O número {dupJersey} está repetido.</div>}
+        {captainTwice >= 0 && <div className="notice bad">Você já está no elenco como capitão (linha C). Apague a linha {captainTwice + 1}, senão você entra duas vezes.</div>}
+        {dupMsg && <div className="notice bad">{dupMsg} Troque um dos números.</div>}
       </div>
 
       {err && <div className="notice bad">{err}</div>}
