@@ -8,6 +8,8 @@ import { CATEGORY_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, FORMAT_LABEL, POSITI
 import { Async, Bracket, Empty, Loading, Markdown, MatchCard, StandingsTable, StatCard, StatusBadge, TeamLogo } from "../../components/ui";
 import { PageHead } from "../../components/layouts";
 import { DrawReveal } from "../../components/DrawReveal";
+import { Terms, TermsView } from "../../components/Terms";
+import { rpc } from "../../lib/rpc";
 
 /* shared loaders ------------------------------------------------------ */
 export const loadMatches = (tid: string) => q<VMatch[]>(supabase.from("v_matches").select("*").eq("tournament_id", tid)
@@ -464,6 +466,8 @@ export function StatsPage() {
 export function RulesPage() {
   const { current } = useTournament();
   const [docUrl, setDocUrl] = useState<string | null>(null);
+  const [terms, setTerms] = useState<Terms | null>(null);
+  useEffect(() => { if (current) rpc<Terms>("get_terms", { p_slug: current.slug }).then((r) => setTerms(r.ok ? r.data : null)); }, [current?.slug, current?.rules?.content]);
   useEffect(() => {
     const path = current?.rules?.document_path;
     if (!path) { setDocUrl(null); return; }
@@ -473,7 +477,7 @@ export function RulesPage() {
   return (
     <>
       <PageHead over={`Edição ${current.edition}`} title="Regulamento" actions={docUrl ? <a className="btn secondary" href={docUrl} target="_blank" rel="noreferrer">Abrir PDF</a> : undefined} />
-      <div className="card">{current.rules?.content ? <Markdown text={current.rules.content} /> : <p className="muted">Regulamento ainda não publicado.</p>}</div>
+      <div className="card">{terms ? <TermsView t={terms} /> : current.rules?.content ? <Markdown text={current.rules.content} /> : <p className="muted">Regulamento ainda não publicado.</p>}</div>
     </>
   );
 }
