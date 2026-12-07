@@ -12,7 +12,7 @@ interface RegInfo {
   tournament_id: string; name: string; edition: number; slug: string; venue: string | null; start_date: string | null;
   logo_url: string | null; modality: string | null; registration_fee: number | null; prize_amount: number | null; open: boolean;
   zelle: string | null; zelle_name: string | null; min_deposit_percent: number; instructions: string | null;
-  max_players: number; min_players: number; spots_available: boolean;
+  max_players: number | null; min_players: number; spots_available: boolean;
 }
 type PlayerRow = { name: string; jersey: string; email: string };
 
@@ -73,7 +73,7 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
   const [f, setF] = useState({ team: "", short: "", captain: "", email: "", phone: "", pw: "", pw2: "", plays: true, capJersey: "" });
   const [crest, setCrest] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [players, setPlayers] = useState<PlayerRow[]>(Array.from({ length: Math.min(Math.max(info.min_players - 1, 4), info.max_players) }, () => ({ name: "", jersey: "", email: "" })));
+  const [players, setPlayers] = useState<PlayerRow[]>(Array.from({ length: Math.min(Math.max(info.min_players - 1, 4), info.max_players ?? 99) }, () => ({ name: "", jersey: "", email: "" })));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [terms, setTerms] = useState<Terms | null>(null);
@@ -103,7 +103,7 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
     if (!acceptTerms || !acceptLiability) return setErr("Leia e marque as duas caixas de aceite no fim do formulário.");
     if (captainTwice >= 0) return setErr(`Você já entra no elenco como capitão. Apague a linha ${captainTwice + 1} (${players[captainTwice].name}).`);
     if (dupMsg) return setErr(`${dupMsg} Cada jogador precisa de um número diferente.`);
-    if (total > info.max_players) return setErr(`O elenco pode ter no máximo ${info.max_players} jogadores.`);
+    if (info.max_players != null && total > info.max_players) return setErr(`O elenco pode ter no máximo ${info.max_players} jogadores.`);
     if (total < info.min_players) return setErr(`O elenco precisa ter pelo menos ${info.min_players} jogadores.`);
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("register-team", {
@@ -158,7 +158,7 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
       </div>
 
       <div className="card stack">
-        <div className="row between"><h2>3. Jogadores</h2><span className="muted small">{total} de {info.max_players} (mínimo {info.min_players}){f.plays ? ", contando você" : ""}</span></div>
+        <div className="row between"><h2>3. Jogadores</h2><span className="muted small">{total} jogador(es){info.max_players != null ? ` de ${info.max_players}` : ""}{info.min_players > 1 ? ` · mínimo ${info.min_players}` : ""}{f.plays ? ", contando você" : ""}</span></div>
         <div className="table-wrap"><table>
           <thead><tr><th style={{ width: 40 }}>#</th><th>Nome completo</th><th style={{ width: 110 }}>Camisa</th><th>E-mail (opcional)</th><th /></tr></thead>
           <tbody>
@@ -181,7 +181,7 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
               <td><button type="button" className="btn ghost sm" aria-label="Remover linha" onClick={() => setPlayers(players.filter((_, j) => j !== i))}>✕</button></td>
             </tr>))}</tbody>
         </table></div>
-        <div><button type="button" className="btn secondary sm" disabled={players.length + (f.plays ? 1 : 0) >= info.max_players} onClick={() => setPlayers([...players, { name: "", jersey: "", email: "" }])}>+ Adicionar jogador</button></div>
+        <div><button type="button" className="btn secondary sm" disabled={info.max_players != null && players.length + (f.plays ? 1 : 0) >= info.max_players} onClick={() => setPlayers([...players, { name: "", jersey: "", email: "" }])}>+ Adicionar jogador</button></div>
         {captainTwice >= 0 && <div className="notice bad">Você já está no elenco como capitão (linha C). Apague a linha {captainTwice + 1}, senão você entra duas vezes.</div>}
         {dupMsg && <div className="notice bad">{dupMsg} Troque um dos números.</div>}
       </div>

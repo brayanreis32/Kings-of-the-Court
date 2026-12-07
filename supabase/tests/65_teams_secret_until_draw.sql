@@ -19,6 +19,7 @@ set role anon;
 do $$ begin
   perform tests.assert((select count(*) from public.teams t join public.tournaments x on x.id = t.tournament_id where x.slug = 'kotc-secret') = 0, 'public sees no teams before the draw');
   perform tests.assert(not (public.get_registration_info('kotc-secret') ? 'teams_registered'), 'registration info has no team count');
+  perform tests.assert(public.get_registration_info('kotc-secret') -> 'max_players' = 'null'::jsonb, 'no roster limit when none is configured');
   perform tests.assert((public.get_registration_info('kotc-secret') ->> 'spots_available')::boolean = false, 'full: no spots, without revealing the number');
   perform tests.assert(not exists (select 1 from public.players where full_name = 'Hidden Player'), 'public cannot see rostered players');
 end $$;
