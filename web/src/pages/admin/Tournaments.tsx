@@ -44,7 +44,7 @@ const DEFAULT_SETTINGS = {
   fair_play: { yellow: 1, red: 3 }, cards: { yellow_suspension_threshold: 2, red_suspension_matches: 1 },
   walkover: { score_for: 3, score_against: 0, tolerance_minutes: 5 }, knockout: { draw_resolution: "penalties", third_place_match: false },
   groups: { count: 2, qualifiers_per_group: 2, double_round: false }, league: { double_round: false },
-  max_players_per_team: 12, min_players_per_team: 5, captains_can_add_players: true, captain_additions_require_approval: false,
+  min_players_per_team: 5, captains_can_add_players: true, captain_additions_require_approval: false,
   strict_goal_events: false, auto_score_from_events: true,
 };
 const STAGES: [string, string][] = [["group", "Fase de grupos"], ["league", "Pontos corridos"], ["preliminary", "Preliminar"], ["round_of_16", "Oitavas"],
@@ -58,7 +58,7 @@ const EDITION1: any = {
   settings: {
     timezone: "America/New_York", courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "20:00",
     match_duration_minutes: 15, halves: 2, half_time_minutes: 3, break_between_matches_minutes: 10, min_rest_minutes: 10,
-    prize_amount: 5000, max_players_per_team: 12, min_players_per_team: 5,
+    prize_amount: 5000, min_players_per_team: 5,
     walkover: { score_for: 3, score_against: 0, tolerance_minutes: 5 },
     registration: { open: true, min_deposit_percent: 25,
       instructions: "Envie o comprovante de pagamento no ato da inscrição. É obrigatório pagar pelo menos 25% do valor da inscrição para garantir a vaga." },
@@ -304,7 +304,7 @@ export function TournamentEditor() {
           {num("cards.yellow_suspension_threshold", "Amarelos para suspensão")}{num("cards.red_suspension_matches", "Jogos de suspensão por vermelho")}
           {num("walkover.tolerance_minutes", "Tolerância para entrar em campo (min)", "Depois disso o time perde por W.O.")}
           {num("walkover.score_for", "Placar do W.O. (vencedor)")}{num("walkover.score_against", "Placar do W.O. (perdedor)")}
-          {num("max_players_per_team", "Máximo de jogadores por time")}{num("min_players_per_team", "Mínimo de jogadores por time")}
+          {num("max_players_per_team", "Máximo de jogadores por time", "Em branco = sem limite")}{num("min_players_per_team", "Mínimo de jogadores por time")}
         </div>
         <div className="stack">
           {bool("captains_can_add_players", "Capitães podem adicionar jogadores")}

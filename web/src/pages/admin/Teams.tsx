@@ -181,13 +181,13 @@ export function TeamParticipants({ teamId }: { teamId: string }) {
   return (
     <Async state={st}>{({ rows, team, reqs }) => {
       const canAdd = admin || team.tournaments?.settings?.captains_can_add_players;
-      const max = team.tournaments?.settings?.max_players_per_team ?? 99;
+      const max: number | null = team.tournaments?.settings?.max_players_per_team || null;
       const active = rows.filter((r) => r.access_status === "active").length;
       return (
         <div className="stack lg">
           <div className="row between">
-            <div className="row"><TeamLogo url={team.logo_url} name={team.name} size={48} ring /><div><h2>{team.name}</h2><span className="muted small">{rows.length}/{max} jogadores · {active} com acesso ativo</span></div></div>
-            {canAdd && <button className="btn" onClick={() => setAdding(true)} disabled={rows.length >= max}>Adicionar jogador</button>}
+            <div className="row"><TeamLogo url={team.logo_url} name={team.name} size={48} ring /><div><h2>{team.name}</h2><span className="muted small">{rows.length}{max ? `/${max}` : ""} jogadores · {active} com acesso ativo</span></div></div>
+            {canAdd && <button className="btn" onClick={() => setAdding(true)} disabled={max != null && rows.length >= max}>Adicionar jogador</button>}
           </div>
           {!rows.length ? <Empty title="Elenco vazio" message="Adicione os jogadores com e-mail para que cada um receba seu próprio acesso." /> : (
             <div className="table-wrap"><table>
