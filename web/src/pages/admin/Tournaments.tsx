@@ -244,10 +244,10 @@ export function TournamentEditor() {
         </div>
         {!isNew ? <div className="form-grid">
           <div className="field"><span className="label">Logo da edição</span><div className="row"><TeamLogo url={t.logo_url} name={t.name} size={64} />
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => upload("tournament-logos", "logo", "logo_url", e.target.files?.[0])} />
+            <input type="file" accept="image/*" onChange={(e) => upload("tournament-logos", "logo", "logo_url", e.target.files?.[0])} />
             {t.logo_url && <button className="btn ghost sm" onClick={() => set("logo_url", null)}>Remover</button>}</div></div>
           <div className="field"><span className="label">Banner</span>{t.banner_url && <img src={t.banner_url} alt="Banner" style={{ borderRadius: 10, maxHeight: 120, objectFit: "cover" }} />}
-            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => upload("tournament-banners", "banner", "banner_url", e.target.files?.[0])} /></div>
+            <input type="file" accept="image/*" onChange={(e) => upload("tournament-banners", "banner", "banner_url", e.target.files?.[0])} /></div>
         </div> : <p className="hint">Salve a edição para enviar logo, banner e regulamento em PDF.</p>}
       </div>}
 

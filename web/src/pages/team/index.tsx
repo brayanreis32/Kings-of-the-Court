@@ -70,6 +70,7 @@ export function TeamDashboard() {
             </div>
           </div>
           {isCaptain && d.acc.length === 0 && <AcceptTerms teamId={teamId} onDone={() => st.reload(true)} />}
+          {isCaptain && <CrestCard teamId={teamId} name={d.team.name} logo={d.team.logo_url} onDone={() => st.reload(true)} />}
           {d.draw ? (
             <Link to="/sorteio" className="notice row between" style={{ color: "inherit" }}><span><b>O sorteio dos grupos foi realizado.</b> {d.team.group_name ? `Seu time está no Grupo ${d.team.group_name}.` : ""}</span><span className="gold">Ver sorteio →</span></Link>
           ) : (
@@ -160,7 +161,7 @@ export function MyProfile() {
         <form className="card stack lg" onSubmit={save}>
           <div className="row">
             {ctx.player?.photo_url ? <img src={ctx.player.photo_url} alt="Sua foto" style={{ width: 88, height: 88, borderRadius: "50%", objectFit: "cover" }} /> : <TeamLogo name={ctx.profile.full_name} size={88} />}
-            {ctx.player && <div className="field"><span className="label">Foto (até 3 MB)</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => photo(e.target.files?.[0])} /></div>}
+            {ctx.player && <div className="field"><span className="label">Foto</span><input type="file" accept="image/*" onChange={(e) => photo(e.target.files?.[0])} /></div>}
           </div>
           <div className="field"><label htmlFor="pn">Nome</label><input id="pn" className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="field"><label htmlFor="pe">E-mail</label><input id="pe" className="input" value={ctx.profile.email} disabled /></div>
@@ -212,4 +213,32 @@ function useTournamentForTeam(teamId: string) {
       .then(({ data }) => setSlug((data as any)?.tournaments?.slug ?? null));
   }, [teamId]);
   return { current: slug };
+}
+
+function CrestCard({ teamId, name, logo, onDone }: { teamId: string; name: string; logo: string | null; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const send = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    const up = await uploadFile("team-logos", teamId, "crest", f);
+    if (!up.ok) { setBusy(false); return toast(up.error, "error"); }
+    const r = await rpc("update_my_team", { p_team_id: teamId, p_logo_url: up.url });
+    setBusy(false);
+    toast(r.ok ? "Escudo atualizado." : r.error, r.ok ? "ok" : "error");
+    if (r.ok) onDone();
+  };
+  return (
+    <div className={`card row${logo ? "" : " hl"}`} style={{ gap: 20 }}>
+      <TeamLogo url={logo} name={name} size={72} ring />
+      <div className="stack grow" style={{ gap: 6 }}>
+        <h3>{logo ? "Escudo do time" : "Envie o escudo do seu time"}</h3>
+        <span className="muted small">{logo ? "Para trocar, envie outra imagem." : "Ele aparece na tabela, nos jogos e no chaveamento."} Qualquer foto ou imagem serve: o sistema ajusta o tamanho.</span>
+        <label className="btn secondary sm" style={{ alignSelf: "flex-start", cursor: busy ? "wait" : "pointer" }}>
+          {busy ? "Enviando…" : logo ? "Trocar escudo" : "Escolher imagem"}
+          <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => send(e.target.files?.[0])} />
+        </label>
+      </div>
+    </div>
+  );
 }
