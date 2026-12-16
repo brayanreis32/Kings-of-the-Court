@@ -92,3 +92,21 @@ for fn in get_registration_info get_terms; do
   echo "rpc  $code  $fn  $(jq -c 'if type=="object" and has("message") then {code, message} else (keys? // "ok") end' /tmp/r.json 2>/dev/null | cut -c1-300)"
 done
 echo "################ END ################"
+
+echo "################ STORAGE WRITE CHECK (rolled back) ################"
+sql "storage.objects policies" "select json_agg(json_build_object('name', policyname, 'cmd', cmd, 'roles', roles, 'using', left(qual, 300), 'check', left(with_check, 300)) order by policyname) from pg_policies where schemaname = 'storage' and tablename = 'objects'"
+sql "storage.objects RLS + owner" "select json_build_object('rls', relrowsecurity, 'force', relforcerowsecurity, 'owner', pg_get_userbyid(relowner)) from pg_class where oid = 'storage.objects'::regclass"
+sql "storage.objects triggers" "select json_agg(tgname) from pg_trigger where tgrelid = 'storage.objects'::regclass and not tgisinternal"
+sql "admin predicates" "begin; select set_config('request.jwt.claims', (select json_build_object('sub', id, 'role', 'authenticated')::text from public.profiles where role = 'admin' order by created_at limit 1), true); set local role authenticated;
+  select json_build_object('uid_set', auth.uid() is not null, 'is_admin', private.is_admin(),
+    'team_visible', exists (select 1 from public.teams t where t.id = (select id from public.teams order by registered_at limit 1)),
+    'foldername', storage.foldername((select id::text from public.teams order by registered_at limit 1) || '/crest-1.png'),
+    'try_uuid_ok', private.try_uuid((storage.foldername((select id::text from public.teams order by registered_at limit 1) || '/crest-1.png'))[1]) is not null)"
+sql "admin insert into team-logos (rolled back)" "do \$\$
+declare v_team uuid := (select id from public.teams order by registered_at limit 1);
+begin
+  perform set_config('request.jwt.claims', (select json_build_object('sub', id, 'role', 'authenticated')::text from public.profiles where role = 'admin' order by created_at limit 1), true);
+  execute 'set local role authenticated';
+  insert into storage.objects (bucket_id, name, owner, metadata) values ('team-logos', v_team || '/diag-check.png', auth.uid(), '{}'::jsonb);
+  raise exception 'DIAG_INSERT_OK (rolled back)';
+end \$\$"
