@@ -14,6 +14,11 @@ name: Deploy Supabase backend
 on:
   workflow_dispatch:
     inputs:
+      diagnose_only:
+        description: "Só diagnosticar (não implanta nada)"
+        type: boolean
+        required: false
+        default: false
       admin_email:
         description: "E-mail do primeiro administrador (opcional)"
         required: false
@@ -45,22 +50,27 @@ jobs:
           version: latest
 
       - name: Link project
+        if: ${{ !inputs.diagnose_only }}
         run: supabase link --project-ref "$REF"
 
       - name: Apply database migrations
+        if: ${{ !inputs.diagnose_only }}
         run: supabase db push --linked --include-all --yes
 
       - name: Edge Function secrets
+        if: ${{ !inputs.diagnose_only }}
         run: |
           ORIGIN=$(echo "$SITE_URL" | sed -E 's#(https?://[^/]+).*#\1#')
           supabase secrets set --yes --project-ref "$REF" SITE_URL="$SITE_URL" ALLOWED_ORIGIN="$ORIGIN"
 
       - name: Deploy Edge Functions
+        if: ${{ !inputs.diagnose_only }}
         run: |
           supabase functions deploy send-invitation --yes --project-ref "$REF" --use-api
           supabase functions deploy register-team --no-verify-jwt --yes --project-ref "$REF" --use-api
 
       - name: Login settings (invitation only, redirect to the site)
+        if: ${{ !inputs.diagnose_only }}
         run: |
           body=$(jq -n --arg site "$SITE_URL" '{
             site_url: $site, uri_allow_list: $site, disable_signup: true,
@@ -71,7 +81,7 @@ jobs:
           echo "HTTP $code"; if [ "$code" -ge 300 ]; then cat /tmp/auth.json; exit 1; fi
 
       - name: First administrator
-        if: env.ADMIN_EMAIL != ''
+        if: ${{ !inputs.diagnose_only && env.ADMIN_EMAIL != '' }}
         run: |
           api() { curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "$@"; }
           SERVICE=$(api "https://api.supabase.com/v1/projects/$REF/api-keys" | jq -r '.[] | select(.name=="service_role") | .api_key')
@@ -85,8 +95,13 @@ jobs:
           SQL="update public.profiles set role = 'admin' where lower(email) = lower('$SAFE') returning email, role"
           api -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -d "$(jq -n --arg q "$SQL" '{query: $q}')"; echo
 
+      - name: Health check (read-only, no personal data)
+        if: always()
+        run: bash .github/scripts/diagnose.sh
+
   web:
     needs: deploy
+    if: ${{ !inputs.diagnose_only }}
     uses: ./.github/workflows/deploy-web.yml
     secrets: inherit
     permissions:
