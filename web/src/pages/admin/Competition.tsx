@@ -32,6 +32,8 @@ export function DrawAdmin() {
   const [groups, setGroups] = useState<string>("");
   const [cancel, setCancel] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"system" | "manual">("system");
+  const [manual, setManual] = useState<Record<string, string>>({});
   if (!current) return <Empty title="Crie um campeonato primeiro" />;
 
   return (
@@ -44,11 +46,23 @@ export function DrawAdmin() {
         const active = d.draws.find((x) => x.status !== "cancelled");
         const size = 2 ** Math.ceil(Math.log2(Math.max(chosen.size, 2)));
         const nByes = size - chosen.size;
+        const isGroups = current.format.startsWith("groups");
+        const groupCount = Number(groups) || Number(current.settings?.groups?.count ?? 2);
+        const letters = Array.from({ length: Math.max(1, groupCount) }, (_, i) => String.fromCharCode(65 + i));
+        const manualMode = isGroups && mode === "manual";
+        const manualCounts = letters.map((l) => [...chosen].filter((id) => manual[id] === l).length);
+        const manualMissing = [...chosen].filter((id) => !letters.includes(manual[id] ?? "")).length;
+        const manualOk = manualMissing === 0 && manualCounts.every((c) => c >= 2);
         const run = async (live: boolean) => {
           setBusy(true);
           const opts: any = {};
+          if (manualMode) {
+            opts.group_count = groupCount;
+            opts.manual_groups = Object.fromEntries([...chosen].map((id) => [id, manual[id]]));
+          } else {
           if (current.format === "knockout" && byes.size) opts.bye_team_ids = [...byes].filter((x) => chosen.has(x));
           if (current.format.startsWith("groups")) { if (groups) opts.group_count = Number(groups); if (byes.size) opts.seeded_team_ids = [...byes]; }
+          }
           const r = await rpc<{ id: string }>("perform_draw", { p_tournament_id: current.id, p_team_ids: [...chosen], p_options: opts });
           if (!r.ok) { setBusy(false); return toast(r.error, "error"); }
           if (live) {
@@ -76,6 +90,7 @@ export function DrawAdmin() {
                     {active.status !== "pending" && <Link className="btn secondary" to="/admin/jogos">Ver jogos</Link>}
                   </div>
                 </div>
+                {active.draw_data?.manual && <div className="notice">Grupos definidos manualmente (sorteio feito fora do sistema).</div>}
                 {active.status === "pending" && <div className="notice">Confira o resultado. Ao confirmar, as fases e os jogos são criados. O resultado nunca pode ser editado; só cancelado com justificativa.</div>}
                 <DrawReveal drawData={active.draw_data} teams={d.teams} />
               </div>
@@ -88,23 +103,42 @@ export function DrawAdmin() {
                     {d.teams.filter((t) => t.status === "pending").map((t) => t.name).join(", ")}.
                   </div>)}
                 {eligible.length < 2 ? <p className="muted">O sorteio precisa de pelo menos 2 times com o sinal aprovado (status "Inscrito" ou "Pago"). Hoje há {eligible.length}.</p> : <>
-                  <p className="muted">Entram só os times inscritos/confirmados (com o sinal aprovado). Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
+                  {isGroups && (
+                    <div className="tabs" role="tablist" aria-label="Como fazer o sorteio">
+                      <button role="tab" aria-selected={mode === "system"} className={mode === "system" ? "active" : ""} onClick={() => setMode("system")}>Sorteio pelo sistema</button>
+                      <button role="tab" aria-selected={mode === "manual"} className={mode === "manual" ? "active" : ""} onClick={() => setMode("manual")}>Sorteio feito por fora</button>
+                    </div>)}
+                  {manualMode && <div className="notice">Fez o sorteio por fora (papel, potinho, ao vivo no local)? Escolha aqui o grupo de cada time. O sistema monta os grupos e gera os jogos igualzinho ao sorteio automático. Cada grupo precisa de pelo menos 2 times.</div>}
+                  <p className="muted">Entram só os times inscritos/confirmados (com o sinal aprovado). Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : manualMode ? " e escolha o grupo de cada uma" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
                   <div className="table-wrap"><table>
-                    <thead><tr><th>Participa</th><th>Time</th>{current.format !== "league" && <th>{current.format === "knockout" ? "Entrada direta" : "Cabeça de chave"}</th>}</tr></thead>
+                    <thead><tr><th>Participa</th><th>Time</th>{current.format !== "league" && !manualMode && <th>{current.format === "knockout" ? "Entrada direta" : "Cabeça de chave"}</th>}{manualMode && <th>Grupo</th>}</tr></thead>
                     <tbody>{eligible.map((t) => (
                       <tr key={t.id}>
                         <td><input type="checkbox" aria-label={`Incluir ${t.name}`} checked={chosen.has(t.id)} onChange={(e) => { const n = new Set(chosen); e.target.checked ? n.add(t.id) : n.delete(t.id); setSel(n); }} /></td>
                         <td><div className="row nowrap" style={{ gap: 8 }}><TeamLogo url={t.logo_url} name={t.name} size={26} />{t.name}</div></td>
-                        {current.format !== "league" && <td><input type="checkbox" aria-label={`Destaque ${t.name}`} checked={byes.has(t.id)} disabled={!chosen.has(t.id)} onChange={(e) => { const n = new Set(byes); e.target.checked ? n.add(t.id) : n.delete(t.id); setByes(n); }} /></td>}
+                        {manualMode && <td>
+                          <select className="input" style={{ maxWidth: 140 }} aria-label={`Grupo de ${t.name}`} disabled={!chosen.has(t.id)} value={manual[t.id] ?? ""} onChange={(e) => setManual({ ...manual, [t.id]: e.target.value })}>
+                            <option value="">Escolher…</option>
+                            {letters.map((l) => <option key={l} value={l}>Grupo {l}</option>)}
+                          </select></td>}
+                        {current.format !== "league" && !manualMode && <td><input type="checkbox" aria-label={`Destaque ${t.name}`} checked={byes.has(t.id)} disabled={!chosen.has(t.id)} onChange={(e) => { const n = new Set(byes); e.target.checked ? n.add(t.id) : n.delete(t.id); setByes(n); }} /></td>}
                       </tr>))}</tbody>
                   </table></div>
                   {current.format === "knockout" && <p className="muted">{chosen.size} times → chave de {size}: {nByes > 0 ? `${nByes} entram direto na 2ª fase e ${chosen.size - nByes} disputam a preliminar (${(chosen.size - nByes) / 2} jogos).` : "todos jogam a primeira fase."} {byes.size > 0 && `Marcados para entrada direta: ${byes.size}${byes.size > nByes ? " (mais que o número de vagas; os excedentes viram cabeças de chave)" : ""}.`}</p>}
                   {current.format.startsWith("groups") && <div className="field" style={{ maxWidth: 220 }}><label htmlFor="gc">Número de grupos</label><input id="gc" className="input" type="number" min={1} placeholder={String(current.settings?.groups?.count ?? 2)} value={groups} onChange={(e) => setGroups(e.target.value)} /></div>}
+                  {manualMode && <p className="muted">{letters.map((l, i) => `Grupo ${l}: ${manualCounts[i]}`).join(" · ")}{manualMissing > 0 ? ` · faltam ${manualMissing} time(s) sem grupo` : ""}</p>}
+                  {manualMode ? (
+                  <div className="row">
+                    <button className="btn lg" disabled={busy || chosen.size < 2 || !manualOk} onClick={() => run(true)}>{busy ? "Salvando…" : "Salvar grupos e publicar"}</button>
+                    <button className="btn secondary lg" disabled={busy || chosen.size < 2 || !manualOk} onClick={() => run(false)}>Salvar para conferir antes</button>
+                  </div>
+                  ) : <>
                   <div className="row">
                     <button className="btn lg" disabled={busy || chosen.size < 2} onClick={() => run(true)}>{busy ? "Sorteando…" : "Sortear ao vivo (já publica para todos)"}</button>
                     <button className="btn secondary lg" disabled={busy || chosen.size < 2} onClick={() => run(false)}>Sortear para conferir antes</button>
                   </div>
                   <p className="hint">"Ao vivo" sorteia, confirma e publica de uma vez: quem estiver com a página Sorteio aberta (capitães, jogadores, público) vê a animação na hora. Link: {`${window.location.origin}${window.location.pathname}#/sorteio`}</p>
+                  </>}
                 </>}
               </div>
             )}
