@@ -19,7 +19,7 @@ export async function uploadFile(bucket: string, entityId: string, kind: string,
   if (file.size > LIMITS[bucket] * 1024 * 1024) return { ok: false, error: `Arquivo muito grande (máx. ${LIMITS[bucket]} MB).` };
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "png";
   const path = `${entityId}/${kind}-${Date.now()}.${ext}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: type, upsert: true, cacheControl: "3600" });
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: type, upsert: bucket !== "payment-receipts", cacheControl: "3600" });
   if (error) return { ok: false, error: error.message.includes("row-level security") ? "Você não tem permissão para enviar este arquivo." : error.message };
   const url = bucket === "documents" || bucket === "payment-receipts" ? "" : supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
   return { ok: true, url, path };

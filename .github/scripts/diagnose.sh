@@ -42,6 +42,8 @@ sql "tournaments" "select json_agg(json_build_object('slug', slug, 'edition', ed
   'acceptances', (select count(*) from public.rule_acceptances a where a.tournament_id = t.id),
   'registration_open', settings #>> '{registration,open}')) from public.tournaments t"
 sql "profiles by role" "select json_object_agg(role, n) from (select role, count(*) n from public.profiles group by role) z"
+sql "storage objects by bucket" "select json_object_agg(bucket_id, n) from (select bucket_id, count(*) n from storage.objects group by bucket_id) z"
+sql "storage policies for receipts" "select json_agg(policyname order by policyname) from pg_policies where schemaname = 'storage' and policyname like 'kotc_receipts%'"
 sql "teams without captain" "select count(*) from public.teams t where not exists (select 1 from public.team_captains c where c.team_id = t.id)"
 sql "auth users vs profiles" "select json_build_object('auth_users', (select count(*) from auth.users), 'profiles', (select count(*) from public.profiles))"
 
