@@ -91,8 +91,8 @@ function TeamEditor({ team, tournamentId, onClose, onSaved }: { team: Partial<Te
         <div className="row" style={{ alignItems: "center" }}>
           <TeamLogo url={preview ?? t.logo_url} name={t.name ?? "?"} size={88} ring />
           <div className="stack" style={{ gap: 6 }}>
-            <span className="label">Escudo (PNG, JPG, WEBP ou SVG até 2 MB)</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); setPreview(f ? URL.createObjectURL(f) : null); }} />
+            <span className="label">Escudo (qualquer imagem; o sistema ajusta o tamanho)</span>
+            <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); setPreview(f ? URL.createObjectURL(f) : null); }} />
             {t.id && t.logo_url && <button type="button" className="btn ghost sm" onClick={async () => { await supabase.from("teams").update({ logo_url: null }).eq("id", t.id!); setT({ ...t, logo_url: null }); onSaved(); }}>Remover escudo</button>}
           </div>
         </div>
@@ -309,7 +309,7 @@ function EditParticipant({ p, teamId, admin, onClose, onDone }: { p: Participant
           <div className="field"><label htmlFor="ej">Número</label><input id="ej" className="input" type="number" min={0} max={99} value={jersey} onChange={(e) => setJersey(e.target.value)} /></div>
           <div className="field"><label htmlFor="ep">Posição</label><select id="ep" className="input" value={position} onChange={(e) => setPosition(e.target.value)}><option value="">—</option>{Object.entries(POSITION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         </div>
-        <div className="field"><span className="label">Foto</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+        <div className="field"><span className="label">Foto</span><input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
         <button className="btn">Salvar</button>
       </form>
     </Modal>

@@ -135,8 +135,8 @@ function TeamStep({ info, onDone }: { info: RegInfo; onDone: (teamId: string) =>
         <h2>1. O time</h2>
         <div className="row" style={{ alignItems: "center" }}>
           <TeamLogo url={preview} name={f.team || "?"} size={88} ring />
-          <div className="field"><span className="label">Escudo (opcional · PNG, JPG ou WEBP até 2 MB)</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => { const x = e.target.files?.[0] ?? null; setCrest(x); setPreview(x ? URL.createObjectURL(x) : null); }} /></div>
+          <div className="field"><span className="label">Escudo (opcional · qualquer imagem, o sistema ajusta o tamanho)</span>
+            <input type="file" accept="image/*" onChange={(e) => { const x = e.target.files?.[0] ?? null; setCrest(x); setPreview(x ? URL.createObjectURL(x) : null); }} /></div>
         </div>
         <div className="form-grid">
           <div className="field"><label htmlFor="rt">Nome do time</label><input id="rt" className="input" required minLength={2} maxLength={60} value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} /></div>
