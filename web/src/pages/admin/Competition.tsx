@@ -82,7 +82,12 @@ export function DrawAdmin() {
             ) : (
               <div className="card stack lg">
                 <h2>Novo sorteio</h2>
-                {eligible.length < 2 ? <p className="muted">Cadastre pelo menos 2 times inscritos ou confirmados.</p> : <>
+                {d.teams.some((t) => t.status === "pending") && (
+                  <div className="notice">
+                    <b>{d.teams.filter((t) => t.status === "pending").length} time(s) aguardando o pagamento do sinal</b> — não entram no sorteio até você aprovar o comprovante em <Link to="/admin/inscricoes">Inscrições e pagamentos</Link>:{" "}
+                    {d.teams.filter((t) => t.status === "pending").map((t) => t.name).join(", ")}.
+                  </div>)}
+                {eligible.length < 2 ? <p className="muted">O sorteio precisa de pelo menos 2 times com o sinal aprovado (status "Inscrito" ou "Pago"). Hoje há {eligible.length}.</p> : <>
                   <p className="muted">Entram só os times inscritos/confirmados (com o sinal aprovado). Selecione as equipes participantes{current.format === "knockout" ? " e, se quiser, as que entram direto na fase seguinte" : current.format.startsWith("groups") ? " e os cabeças de chave (um por grupo)" : ""}.</p>
                   <div className="table-wrap"><table>
                     <thead><tr><th>Participa</th><th>Time</th>{current.format !== "league" && <th>{current.format === "knockout" ? "Entrada direta" : "Cabeça de chave"}</th>}</tr></thead>
