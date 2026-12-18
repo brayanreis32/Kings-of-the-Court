@@ -56,8 +56,9 @@ const EDITION1: any = {
   venue: "10 Roxanna St, Framingham, MA 01702", start_date: "2026-12-20", end_date: "2026-12-20", registration_fee: 1000,
   rules: { content: RULES_TEMPLATE },
   settings: {
-    timezone: "America/New_York", courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "20:00",
-    match_duration_minutes: 15, halves: 2, half_time_minutes: 3, break_between_matches_minutes: 10, min_rest_minutes: 10,
+    timezone: "America/New_York", courts: 1, court_names: ["Quadra 1"], daily_start_time: "09:00", daily_end_time: "22:00",
+    match_duration_minutes: 20, halves: 2, half_time_minutes: 3, break_between_matches_minutes: 7, min_rest_minutes: 10,
+    tiebreakers: ["points", "wins", "goal_difference", "goals_for", "red_cards", "yellow_cards", "draw_lot"],
     prize_amount: 5000, min_players_per_team: 5,
     walkover: { score_for: 3, score_against: 0, tolerance_minutes: 5 },
     registration: { open: true, min_deposit_percent: 25,
@@ -67,10 +68,12 @@ const EDITION1: any = {
       pairings: [{ code: "QF1", home: "1A", away: "2B" }, { code: "QF2", home: "1B", away: "2A" }, { code: "QF3", home: "1C", away: "2D" }, { code: "QF4", home: "1D", away: "2C" }],
       next_round: [["QF1", "QF3"], ["QF2", "QF4"]] },
     stage_timing: {
-      group: { slot_minutes: 20, gap_minutes: 10 },
-      quarterfinal: { slot_minutes: 20, gap_minutes: 10, gap_before_minutes: 20 },
-      semifinal: { slot_minutes: 20, gap_minutes: 30, gap_before_minutes: 30 },
-      final: { slot_minutes: 30, gap_minutes: 30, gap_before_minutes: 30 },
+      // official schedule: groups 2x10 + 3 (23 min) every 30 min from 9:10 AM;
+      // knockout 2x15 + 3 (33 min) every 40 min: QF 3:30 PM, SF 6:20 PM, final 7:50 PM
+      group: { slot_minutes: 23, gap_minutes: 7 },
+      quarterfinal: { slot_minutes: 33, gap_minutes: 7, gap_before_minutes: 27 },
+      semifinal: { slot_minutes: 33, gap_minutes: 7, gap_before_minutes: 17 },
+      final: { slot_minutes: 33, gap_minutes: 7, gap_before_minutes: 17 },
     },
   },
 };
@@ -132,7 +135,7 @@ function PairingsEditor({ S, setS }: { S: any; setS: (path: string, v: any) => v
 
 const TB_ALL: [string, string][] = [["points", "Pontos"], ["wins", "Vitórias"], ["goal_difference", "Saldo de gols"], ["goals_for", "Gols marcados"],
   ["goals_against", "Menos gols sofridos"], ["head_to_head", "Confronto direto"], ["head_to_head_goal_difference", "Saldo no confronto direto"],
-  ["fair_play", "Disciplina (cartões)"], ["draw_lot", "Sorteio"]];
+  ["fair_play", "Disciplina (cartões)"], ["red_cards", "Menos cartões vermelhos"], ["yellow_cards", "Menos cartões amarelos"], ["draw_lot", "Sorteio"]];
 
 export function TournamentEditor() {
   const { id } = useParams();

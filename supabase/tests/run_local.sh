@@ -20,5 +20,5 @@ if [ "${WITH_SEED:-0}" = "1" ]; then
   "${PSQL[@]}" -c "select count(*) as seeded_teams from public.teams"
   echo "SEED OK (tests skipped: they create their own data)"; exit 0
 fi
-for f in "$ROOT"/supabase/tests/[1-9]*.sql; do echo "test:    $(basename "$f")"; "${PSQL[@]}" -f "$f"; done
+for f in "$ROOT"/supabase/tests/[1-9]*.sql; do echo "test:    $(basename "$f")"; (cd "$ROOT" && "${PSQL[@]}" -f "$f"); done
 echo "ALL TESTS PASSED"
