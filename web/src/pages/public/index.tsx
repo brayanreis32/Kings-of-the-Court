@@ -256,7 +256,7 @@ export function EventList({ ev, homeId, onRemove }: { ev: VEvent[]; homeId: stri
 }
 
 /* STANDINGS ------------------------------------------------------------ */
-const TB_LABEL: Record<string, string> = { points: "Pontos", wins: "Vitórias", goal_difference: "Saldo de gols", goals_for: "Gols marcados", goals_against: "Menos gols sofridos", head_to_head: "Confronto direto", head_to_head_goal_difference: "Saldo no confronto direto", fair_play: "Disciplina (cartões)", draw_lot: "Sorteio" };
+const TB_LABEL: Record<string, string> = { points: "Pontos", wins: "Vitórias", goal_difference: "Saldo de gols", goals_for: "Gols marcados", goals_against: "Menos gols sofridos", head_to_head: "Confronto direto", head_to_head_goal_difference: "Saldo no confronto direto", fair_play: "Disciplina (cartões)", red_cards: "Menos cartões vermelhos", yellow_cards: "Menos cartões amarelos", draw_lot: "Sorteio" };
 export function StandingsPage() {
   const { current } = useTournament();
   const tid = current?.id;
