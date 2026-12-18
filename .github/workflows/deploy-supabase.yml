@@ -23,6 +23,11 @@ on:
         description: "E-mail do primeiro administrador (opcional)"
         required: false
         default: ""
+      edition1:
+        description: "Edição 1: inspect = só mostrar; apply = gravar grupos e horários do cronograma"
+        type: choice
+        options: ["none", "inspect", "apply"]
+        default: "none"
 
 jobs:
   deploy:
@@ -94,6 +99,12 @@ jobs:
           SAFE=$(printf '%s' "$ADMIN_EMAIL" | sed "s/'/''/g")
           SQL="update public.profiles set role = 'admin' where lower(email) = lower('$SAFE') returning email, role"
           api -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -d "$(jq -n --arg q "$SQL" '{query: $q}')"; echo
+
+      - name: Edition 1 groups and schedule
+        if: ${{ inputs.edition1 == 'inspect' || inputs.edition1 == 'apply' }}
+        env:
+          EDITION1_APPLY: ${{ inputs.edition1 == 'apply' }}
+        run: bash .github/scripts/edition1.sh
 
       - name: Health check (read-only, no personal data)
         if: always()
