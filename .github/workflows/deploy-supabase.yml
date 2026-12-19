@@ -26,7 +26,7 @@ on:
       edition1:
         description: "Edição 1: inspect = só mostrar; apply = gravar grupos e horários do cronograma"
         type: choice
-        options: ["none", "inspect", "apply"]
+        options: ["none", "inspect", "apply", "swap-team"]
         default: "none"
 
 jobs:
@@ -105,6 +105,10 @@ jobs:
         env:
           EDITION1_APPLY: ${{ inputs.edition1 == 'apply' }}
         run: bash .github/scripts/edition1.sh
+
+      - name: Edition 1 team replacement
+        if: ${{ inputs.edition1 == 'swap-team' }}
+        run: bash .github/scripts/swap_team.sh && bash .github/scripts/edition1.sh
 
       - name: Health check (read-only, no personal data)
         if: always()
