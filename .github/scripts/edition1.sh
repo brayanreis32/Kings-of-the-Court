@@ -24,8 +24,16 @@ show() {
     to_char(m.scheduled_at at time zone 'America/New_York', 'HH12:MI AM') at_ny, m.status
     from public.matches m left join public.teams h on h.id = m.home_team_id left join public.teams a on a.id = m.away_team_id
     where m.tournament_id = $T order by m.match_number"
+  sql "recent activity (last 25)" "select to_char(a.created_at at time zone 'America/New_York', 'MM-DD HH24:MI:SS') at_ny, a.actor_role, a.action, a.entity_type,
+    (select match_number from public.matches m where m.id = a.entity_id) game, left(a.reason, 60) reason
+    from public.audit_logs a order by a.created_at desc limit 25"
+  sql "admin logins" "select p.role, p.is_active, to_char(u.last_sign_in_at at time zone 'America/New_York', 'MM-DD HH24:MI') last_login
+    from public.profiles p join auth.users u on u.id = p.id where p.role in ('admin', 'operator')"
 }
 show
+if [ "${EDITION1_DRYRUN:-false}" = "true" ]; then
+  sql "dry run game 2 (rolled back)" "$(cat .github/scripts/dryrun_match.sql)"
+fi
 if [ "${EDITION1_APPLY:-false}" = "true" ]; then
   echo "################ APPLY ################"
   sql "apply" "$(cat .github/scripts/edition1_apply.sql)"
