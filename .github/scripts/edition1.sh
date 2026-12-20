@@ -26,6 +26,9 @@ show() {
     where m.tournament_id = $T order by m.match_number"
 }
 show
+if [ "${EDITION1_DRYRUN:-false}" = "true" ]; then
+  sql "dry run game 2 (rolled back)" "$(cat .github/scripts/dryrun_match.sql)"
+fi
 if [ "${EDITION1_APPLY:-false}" = "true" ]; then
   echo "################ APPLY ################"
   sql "apply" "$(cat .github/scripts/edition1_apply.sql)"

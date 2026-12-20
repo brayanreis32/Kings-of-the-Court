@@ -26,7 +26,7 @@ on:
       edition1:
         description: "Edição 1: inspect = só mostrar; apply = gravar grupos e horários do cronograma"
         type: choice
-        options: ["none", "inspect", "apply", "swap-team"]
+        options: ["none", "inspect", "apply", "swap-team", "dryrun"]
         default: "none"
 
 jobs:
@@ -101,9 +101,10 @@ jobs:
           api -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -d "$(jq -n --arg q "$SQL" '{query: $q}')"; echo
 
       - name: Edition 1 groups and schedule
-        if: ${{ inputs.edition1 == 'inspect' || inputs.edition1 == 'apply' }}
+        if: ${{ inputs.edition1 == 'inspect' || inputs.edition1 == 'apply' || inputs.edition1 == 'dryrun' }}
         env:
           EDITION1_APPLY: ${{ inputs.edition1 == 'apply' }}
+          EDITION1_DRYRUN: ${{ inputs.edition1 == 'dryrun' }}
         run: bash .github/scripts/edition1.sh
 
       - name: Edition 1 team replacement
