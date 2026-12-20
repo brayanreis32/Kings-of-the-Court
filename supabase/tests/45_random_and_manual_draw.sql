@@ -63,3 +63,27 @@ begin
   perform tests.assert((select count(*) from public.matches where tournament_id = v_t and stage = 'group') = 12, '12 group matches after manual draw');
 end $$;
 reset role;
+
+-- quick entry of a past result (from postponed), atomic
+do $$
+declare
+  v_t uuid := (select id from public.tournaments where slug = 'kotc-random-draw');
+  v_m public.matches := (select m from public.matches m where tournament_id = v_t and match_number = 1);
+  v_r public.matches;
+begin
+  perform public.set_match_status(v_m.id, 'postponed', 'Aconteceu');
+  perform tests.expect_error(format($q$select public.record_match_result(%L, %L, 1, 0)$q$, v_m.id,
+            jsonb_build_array(jsonb_build_object('team_id', v_m.home_team_id, 'type', 'goal'),
+                              jsonb_build_object('team_id', v_m.home_team_id, 'type', 'goal'))), 'score lower than goals', 'lower');
+  perform tests.assert((select status from public.matches where id = v_m.id) = 'postponed', 'failed entry saves nothing');
+  v_r := public.record_match_result(v_m.id,
+            jsonb_build_array(jsonb_build_object('team_id', v_m.home_team_id, 'type', 'goal', 'minute', 3),
+                              jsonb_build_object('team_id', v_m.away_team_id, 'type', 'goal'),
+                              jsonb_build_object('team_id', v_m.home_team_id, 'type', 'goal'),
+                              jsonb_build_object('team_id', v_m.away_team_id, 'type', 'yellow_card'),
+                              jsonb_build_object('team_id', v_m.away_team_id, 'type', 'red_card')), 2, 1);
+  perform tests.assert(v_r.status = 'completed' and v_r.home_score = 2 and v_r.away_score = 1, 'past result recorded 2x1');
+  perform tests.assert((select count(*) from public.match_events where match_id = v_m.id) = 5, '5 events saved');
+  perform tests.assert((select red_cards from public.standings where team_id = v_m.away_team_id) = 1, 'red card in standings');
+end $$;
+reset role;
