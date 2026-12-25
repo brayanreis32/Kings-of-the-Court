@@ -13,6 +13,9 @@ import { AdminDashboard } from "./pages/admin/Dashboard";
 import { TournamentEditor, TournamentsList } from "./pages/admin/Tournaments";
 import { ParticipantsAdmin, TeamsAdmin } from "./pages/admin/Teams";
 import { DrawAdmin, LiveMatch, MatchesAdmin, StandingsAdmin } from "./pages/admin/Competition";
+import { BroadcastAdmin } from "./pages/admin/Broadcast";
+import { OutputPage } from "./pages/broadcast/Output";
+import { LivePage } from "./pages/public/Live";
 import { AnnouncementsAdmin, AuditAdmin, RequestsAdmin, UsersAdmin } from "./pages/admin/Management";
 import { MyAnnouncements, MyMatches, MyParticipants, MyProfile, MyRoster, TeamDashboard, useMyTeam } from "./pages/team";
 
@@ -42,11 +45,11 @@ function AdminArea() {
   const items: ([string, string] | string)[] = admin ? [
     "Geral", ["/admin", "Dashboard"], ["/admin/campeonatos", "Campeonatos"],
     "Equipes", ["/admin/inscricoes", "Inscrições e pagamentos"], ["/admin/times", "Times"], ["/admin/participantes", "Jogadores e participantes"],
-    "Competição", ["/admin/sorteio", "Sorteio"], ["/admin/jogos", "Jogos e resultados"], ["/admin/classificacao", "Classificação"],
+    "Competição", ["/admin/sorteio", "Sorteio"], ["/admin/jogos", "Jogos e resultados"], ["/admin/transmissao", "Transmissão ao vivo"], ["/admin/classificacao", "Classificação"],
     "Comunicação", ["/admin/avisos", "Avisos"], ["/admin/solicitacoes", "Solicitações"],
     "Sistema", ["/admin/usuarios", "Usuários"], ["/admin/auditoria", "Auditoria"],
   ] : [
-    "Operação", ["/admin", "Dashboard"], ["/admin/jogos", "Jogos e resultados"], ["/admin/classificacao", "Classificação"],
+    "Operação", ["/admin", "Dashboard"], ["/admin/jogos", "Jogos e resultados"], ["/admin/transmissao", "Transmissão ao vivo"], ["/admin/classificacao", "Classificação"],
   ];
   return <AppLayout items={items} title={admin ? "Administração" : "Operação de jogos"} />;
 }
@@ -68,6 +71,9 @@ export default function App() {
   if (loc.pathname.includes("access_token") || loc.pathname.includes("error_description")) {
     return <div className="center-page"><Loading /></div>;     // supabase-js is consuming the auth link
   }
+  // Graphics for OBS/vMix: nothing else of the app is loaded around it.
+  const output = /^\/saida\/([^/]+)$/.exec(loc.pathname);
+  if (output) return <OutputPage outputKey={output[1]} preview={loc.search.includes("previa")} />;
   return (
     <ToastProvider>
       <TournamentProvider>
@@ -87,6 +93,7 @@ export default function App() {
             <Route path="campeao" element={<P.ChampionPage />} />
             <Route path="historico" element={<P.HistoryPage />} />
             <Route path="sorteio" element={<P.DrawPublicPage />} />
+            <Route path="ao-vivo/:slug?" element={<LivePage />} />
             <Route path="inscricao/:slug" element={<RegistrationPage />} />
           </Route>
           <Route path="entrar" element={<LoginPage />} />
@@ -99,6 +106,7 @@ export default function App() {
             <Route path="jogos" element={<MatchesAdmin />} />
             <Route path="jogo/:id" element={<LiveMatch />} />
             <Route path="classificacao" element={<StandingsAdmin />} />
+            <Route path="transmissao" element={<BroadcastAdmin />} />
             <Route path="campeonatos" element={<Guard roles={["admin"]}><TournamentsList /></Guard>} />
             <Route path="campeonato/:id" element={<Guard roles={["admin"]}><TournamentEditor /></Guard>} />
             <Route path="times" element={<Guard roles={["admin"]}><TeamsAdmin /></Guard>} />

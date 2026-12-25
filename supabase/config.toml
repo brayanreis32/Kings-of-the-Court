@@ -31,3 +31,6 @@ verify_jwt = true
 
 [functions.register-team]
 verify_jwt = false
+
+[functions.youtube-live]
+verify_jwt = true

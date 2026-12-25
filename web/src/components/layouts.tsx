@@ -9,7 +9,7 @@ const logo = "./logo-192.png";
 export function PublicLayout() {
   const { session, ctx } = useAuth();
   const nav = [
-    ["/", "Início"], ["/jogos", "Jogos"], ["/classificacao", "Classificação"], ["/chaveamento", "Chaveamento"],
+    ["/", "Início"], ["/ao-vivo", "Ao vivo"], ["/jogos", "Jogos"], ["/classificacao", "Classificação"], ["/chaveamento", "Chaveamento"],
     ["/artilharia", "Artilharia"], ["/times", "Times"], ["/estatisticas", "Estatísticas"], ["/regulamento", "Regulamento"], ["/historico", "Histórico"],
   ];
   return (
@@ -28,7 +28,7 @@ export function PublicLayout() {
       </header>
       <main className="container"><Outlet /></main>
       <nav className="bottom-nav" aria-label="Atalhos">
-        {[["/", "Início", "⌂"], ["/jogos", "Jogos", "◷"], ["/classificacao", "Tabela", "≡"], ["/chaveamento", "Chave", "⊢"], ["/artilharia", "Gols", "●"]].map(([to, label, ic]) => (
+        {[["/", "Início", "⌂"], ["/ao-vivo", "Ao vivo", "▶"], ["/jogos", "Jogos", "◷"], ["/classificacao", "Tabela", "≡"], ["/chaveamento", "Chave", "⊢"], ["/artilharia", "Gols", "●"]].map(([to, label, ic]) => (
           <NavLink key={to} to={to} end={to === "/"}><span aria-hidden="true">{ic}</span>{label}</NavLink>
         ))}
       </nav>

@@ -122,8 +122,8 @@ export function RequestsAdmin() {
 }
 
 /* =============================== USERS =============================== */
-const PERMS: [string, string][] = [["match_status", "Mudar status dos jogos"], ["match_score", "Editar placar"], ["match_events", "Lançar gols e cartões"], ["match_finalize", "Finalizar jogos"], ["request_reopen", "Pedir reabertura"], ["match_reopen", "Reabrir jogos (sem aprovação)"]];
-const PERM_DEFAULT: Record<string, boolean> = { match_status: true, match_score: true, match_events: true, match_finalize: true, request_reopen: true, match_reopen: false };
+const PERMS: [string, string][] = [["match_status", "Mudar status dos jogos"], ["match_score", "Editar placar"], ["match_events", "Lançar gols e cartões"], ["match_finalize", "Finalizar jogos"], ["broadcast", "Operar a transmissão ao vivo"], ["request_reopen", "Pedir reabertura"], ["match_reopen", "Reabrir jogos (sem aprovação)"]];
+const PERM_DEFAULT: Record<string, boolean> = { match_status: true, match_score: true, match_events: true, match_finalize: true, broadcast: true, request_reopen: true, match_reopen: false };
 
 export function UsersAdmin() {
   const { ctx } = useAuth();

@@ -21,4 +21,5 @@ if [ "${WITH_SEED:-0}" = "1" ]; then
   echo "SEED OK (tests skipped: they create their own data)"; exit 0
 fi
 for f in "$ROOT"/supabase/tests/[1-9]*.sql; do echo "test:    $(basename "$f")"; (cd "$ROOT" && "${PSQL[@]}" -f "$f"); done
+node --experimental-strip-types --test "$ROOT/supabase/tests/youtube.test.ts" >/dev/null && echo "test:    youtube.test.ts"
 echo "ALL TESTS PASSED"

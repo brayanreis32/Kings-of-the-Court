@@ -28,6 +28,7 @@ Veja [docs/DEPLOY.md](docs/DEPLOY.md).
 - **Formatos**: mata-mata (preliminar e entrada direta automáticas para qualquer número de times), pontos corridos, grupos, grupos + mata-mata, disputa de 3º lugar.
 - **Sorteio transparente**: feito no servidor e animado bolinha a bolinha. Fica gravado com autor e horário, passa por confirmação e publicação, e só pode ser cancelado com motivo.
 - **Calendário automático** com várias quadras, descanso mínimo e janela diária.
+- **Transmissão com cara de TV** (OBS/vMix + YouTube): placar, gol animado, patrocinadores, intervalo comercial, enquete e chat. Veja [docs/TRANSMISSAO.md](docs/TRANSMISSAO.md).
 - **Jogo ao vivo pelo celular**: gols, cartões, pênaltis e W.O. Avanço automático no chaveamento e campeão, vice e artilheiro automáticos.
 - **Reabertura controlada**: só administrador, com motivo. O operador solicita.
 - **Classificação** com desempate configurável, incluindo confronto direto e sorteio registrado.

@@ -25,6 +25,10 @@ const TRANSLATIONS: [string, string][] = [
   ["has no e-mail", "O jogador não tem e-mail cadastrado."],
   ["cannot remove your own administrator", "Você não pode remover seu próprio acesso de administrador."],
   ["Only administrators", "Somente administradores podem executar esta ação."],
+  ["Poll is closed", "Esta votação não está aberta."],
+  ["Too many votes", "Muitos votos vindos desta mesma rede. Tente pela internet do celular."],
+  ["Invalid vote", "Voto inválido."],
+  ["run the broadcast", "Você não tem permissão para operar a transmissão."],
   ["Final score is required", "Informe o placar final."],
   ["Walkover requires", "Selecione o time vencedor do W.O."],
 ];
