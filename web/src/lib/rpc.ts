@@ -13,6 +13,7 @@ const TRANSLATIONS: [string, string][] = [
   ["lower than", "O placar não pode ser menor que os gols registrados. Remova os eventos antes."],
   ["Roster limit reached", "Limite de jogadores do elenco atingido."],
   ["not in the roster", "O jogador não pertence ao elenco deste time."],
+  ["reopen it first", "Este jogo já foi encerrado. Reabra-o primeiro."],
   ["already started", "O jogo seguinte do chaveamento já começou. Reabra-o primeiro."],
   ["live or paused", "Só é possível registrar eventos com o jogo em andamento ou pausado."],
   ["Invalid status change", "Mudança de status não permitida."],

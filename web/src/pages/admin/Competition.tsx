@@ -316,6 +316,7 @@ export function LiveMatch() {
   useTournamentRealtime(st.data?.m.tournament_id, () => st.reload(true));
   const [eventFor, setEventFor] = useState<{ team: string; type: string } | null>(null);
   const [finalizing, setFinalizing] = useState(false);
+  const [quick, setQuick] = useState(false);
   const [reopen, setReopen] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -342,6 +343,12 @@ export function LiveMatch() {
             </div>
           </div>
 
+          {admin && ["scheduled", "postponed", "live", "paused"].includes(m.status) && m.home_team_id && m.away_team_id && (
+            <div className="card hl row between">
+              <div><b>Jogo já aconteceu?</b><div className="muted small">Lance gols, assistências, cartões e o placar de uma vez, sem iniciar o jogo.</div></div>
+              <button className="btn lg" onClick={() => setQuick(true)}>Lançar resultado</button>
+            </div>)}
+          {quick && <QuickResultModal m={m} players={players} onClose={() => setQuick(false)} onDone={() => { setQuick(false); st.reload(true); }} />}
           {m.status === "scheduled" || m.status === "postponed" ? (
             <div className="grid g2">
               {m.status === "scheduled" && <button className="btn lg" disabled={busy || !m.home_team_id || !m.away_team_id} onClick={() => call("set_match_status", { p_match_id: m.id, p_status: "live" }, "Jogo iniciado.")}>Iniciar jogo</button>}
@@ -415,6 +422,80 @@ function EventModal({ m, teamName, defaultType, players, onClose, onSave }: { m:
           <div className="field"><label htmlFor="ed">Observação</label><input id="ed" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
         </div>
         <button className="btn lg">Registrar</button>
+      </form>
+    </Modal>
+  );
+}
+
+const QUICK_TYPES: [string, string][] = [["goal", "Gol"], ["penalty_goal", "Gol de pênalti"], ["own_goal", "Gol contra"], ["yellow_card", "Cartão amarelo"], ["red_card", "Cartão vermelho"]];
+type QuickRow = { k: number; team: string; type: string; player: string; assist: string };
+
+function QuickResultModal({ m, players, onClose, onDone }: { m: VMatch; players: VPlayerStats[]; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [rows, setRows] = useState<QuickRow[]>([]);
+  const [h, setH] = useState<string | null>(null);
+  const [a, setA] = useState<string | null>(null);
+  const [ph, setPh] = useState("");
+  const [pa, setPa] = useState("");
+  const [busy, setBusy] = useState(false);
+  const home = m.home_team_id!, away = m.away_team_id!;
+  const isGoal = (t: string) => t === "goal" || t === "penalty_goal";
+  const goalsFor = (team: string) => rows.filter((r) => (isGoal(r.type) && r.team === team) || (r.type === "own_goal" && r.team !== team)).length;
+  const hs = h ?? String(goalsFor(home));
+  const as = a ?? String(goalsFor(away));
+  const tied = m.stage === "knockout" && hs === as;
+  const add = (team: string, type: string) => setRows((r) => [...r, { k: Date.now() + Math.random(), team, type, player: "", assist: "" }]);
+  const upd = (k: number, patch: Partial<QuickRow>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...patch } : x)));
+  const name = (t: string) => (t === home ? m.home_team_name : m.away_team_name) ?? "";
+  const teamPlayers = (t: string) => players.filter((p) => p.team_id === t);
+  const label = (p: VPlayerStats) => `${p.jersey_number != null ? `#${p.jersey_number} ` : ""}${p.player_name}`;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    const r = await rpc("record_match_result", {
+      p_match_id: m.id,
+      p_events: rows.map((x) => ({ team_id: x.team, type: x.type, player_id: x.player || null, assist_player_id: isGoal(x.type) ? x.assist || null : null })),
+      p_home_score: Number(hs), p_away_score: Number(as),
+      p_home_penalties: tied ? Number(ph) : null, p_away_penalties: tied ? Number(pa) : null,
+    });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, "error");
+    toast("Resultado lançado. Classificação, artilharia e cartões atualizados."); onDone();
+  };
+  const side = (team: string) => (
+    <div className="stack" style={{ gap: 8 }}>
+      <b>{name(team)}</b>
+      <div className="row" style={{ gap: 6 }}>
+        <button type="button" className="btn sm" onClick={() => add(team, "goal")}>+ Gol</button>
+        <button type="button" className="btn secondary sm" onClick={() => add(team, "yellow_card")}>+ Amarelo</button>
+        <button type="button" className="btn secondary sm" onClick={() => add(team, "red_card")}>+ Vermelho</button>
+      </div>
+      {rows.filter((x) => x.team === team).map((x) => (
+        <div key={x.k} className="card stack" style={{ gap: 6, padding: 10 }}>
+          <div className="row between" style={{ gap: 6 }}>
+            <select className="input" aria-label="Tipo" value={x.type} onChange={(e) => upd(x.k, { type: e.target.value })}>{QUICK_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <button type="button" className="btn ghost sm" aria-label="Remover" onClick={() => setRows((r) => r.filter((y) => y.k !== x.k))}>Remover</button>
+          </div>
+          <select className="input" aria-label="Jogador" value={x.player} onChange={(e) => upd(x.k, { player: e.target.value })}>
+            <option value="">Jogador (não informado)</option>{teamPlayers(team).map((p) => <option key={p.player_id} value={p.player_id}>{label(p)}</option>)}</select>
+          {isGoal(x.type) && <select className="input" aria-label="Assistência" value={x.assist} onChange={(e) => upd(x.k, { assist: e.target.value })}>
+            <option value="">Sem assistência</option>{teamPlayers(team).filter((p) => p.player_id !== x.player).map((p) => <option key={p.player_id} value={p.player_id}>{label(p)}</option>)}</select>}
+        </div>))}
+    </div>
+  );
+  return (
+    <Modal title={`Lançar resultado — Jogo ${m.match_number ?? ""}`} onClose={onClose}>
+      <form className="stack lg" onSubmit={submit}>
+        <p className="muted">Adicione cada gol e cada cartão com o jogador. O placar é somado sozinho pelos gols (dá para ajustar). Gol contra: lance no time do jogador que fez contra.</p>
+        <div className="grid g2">{side(home)}{side(away)}</div>
+        <div className="form-grid">
+          <div className="field"><label htmlFor="qh">Placar {m.home_team_name}</label><input id="qh" className="input" type="number" min={0} inputMode="numeric" value={hs} onChange={(e) => setH(e.target.value)} /></div>
+          <div className="field"><label htmlFor="qa">Placar {m.away_team_name}</label><input id="qa" className="input" type="number" min={0} inputMode="numeric" value={as} onChange={(e) => setA(e.target.value)} /></div>
+        </div>
+        {tied && <div className="form-grid">
+          <div className="field"><label htmlFor="qph">Pênaltis {m.home_team_short}</label><input id="qph" className="input" type="number" min={0} required value={ph} onChange={(e) => setPh(e.target.value)} /></div>
+          <div className="field"><label htmlFor="qpa">Pênaltis {m.away_team_short}</label><input id="qpa" className="input" type="number" min={0} required value={pa} onChange={(e) => setPa(e.target.value)} /></div>
+        </div>}
+        <button className="btn lg" disabled={busy}>{busy ? "Salvando…" : `Salvar resultado ${hs} x ${as}`}</button>
       </form>
     </Modal>
   );
